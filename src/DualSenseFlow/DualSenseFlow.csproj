@@ -11,10 +11,10 @@
     <LangVersion>12.0</LangVersion>
     <RootNamespace>DualSenseFlow</RootNamespace>
     <AssemblyName>DualSenseFlow</AssemblyName>
-    <Version>1.1.3</Version>
+    <Version>1.1.4</Version>
     <Product>DualSenseFlow</Product>
     <Description>Lightweight native Windows DualSense controller manager with continuous RGB cycling, adaptive triggers, ViGEm emulation, eye-comfort themes, and tray integration.</Description>
-    <ApplicationIcon>Assets\DualSenseFlow.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
@@ -44,8 +44,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\DualSenseFlow.ico" />
-    <Resource Include="Assets\DualSenseFlowTray.ico" />
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app.png" />
   </ItemGroup>
 
 </Project>

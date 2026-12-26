@@ -5,7 +5,7 @@
                  xmlns:vm="clr-namespace:DualSenseFlow.ViewModels"
                  xmlns:pages="clr-namespace:DualSenseFlow.Views.Pages"
                  Title="DualSenseFlow"
-                 Icon="pack://application:,,,/Assets/DualSenseFlow.ico"
+                 Icon="pack://application:,,,/Assets/app.ico"
                  FontFamily="{StaticResource UiFontFamily}"
                  Width="1140"
                  Height="750"
@@ -59,19 +59,14 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Minimalist Geometric Touchpad & Lightbar Brand Mark + Wordmark -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <Viewbox Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <Canvas Width="24" Height="24">
-                            <Path Data="{StaticResource IconTouchpadMark}"
-                                  Fill="{DynamicResource CardElevatedBrush}"
-                                  Stroke="{DynamicResource TextSecondaryBrush}"
-                                  StrokeThickness="1.3"
-                                  StrokeLineJoin="Round" />
-                            <Path Data="{StaticResource IconLightbarSlits}"
-                                  Fill="{DynamicResource TextPrimaryBrush}" />
-                        </Canvas>
-                    </Viewbox>
+                <!-- App Icon + Wordmark -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Image Source="pack://application:,,,/Assets/app.png"
+                           Width="20"
+                           Height="20"
+                           Margin="0,0,9,0"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="DualSenseFlow"
                                FontSize="12.5"
                                FontWeight="SemiBold"
@@ -84,7 +79,7 @@
                             Padding="5,1"
                             Margin="8,0,0,0"
                             VerticalAlignment="Center">
-                        <TextBlock Text="v1.1.3"
+                        <TextBlock Text="v1.1.4"
                                    FontSize="9.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextMutedBrush}" />

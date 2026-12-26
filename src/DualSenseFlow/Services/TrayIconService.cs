@@ -245,22 +245,19 @@ public sealed class TrayIconService : IDisposable
 
     private static Icon LoadAppIcon()
     {
-        foreach (string resourcePath in new[] { "Assets/DualSenseFlowTray.ico", "Assets/DualSenseFlow.ico" })
+        try
         {
-            try
+            var uri = new Uri("pack://application:,,,/Assets/app.ico", UriKind.Absolute);
+            var streamInfo = System.Windows.Application.GetResourceStream(uri);
+            if (streamInfo?.Stream is not null)
             {
-                var uri = new Uri($"pack://application:,,,/{resourcePath}", UriKind.Absolute);
-                var streamInfo = System.Windows.Application.GetResourceStream(uri);
-                if (streamInfo?.Stream is not null)
-                {
-                    using var stream = streamInfo.Stream;
-                    return new Icon(stream);
-                }
+                using var stream = streamInfo.Stream;
+                return new Icon(stream);
             }
-            catch
-            {
-                // Try next resource path
-            }
+        }
+        catch
+        {
+            // Fallback to default system icon
         }
 
         return SystemIcons.Application;
