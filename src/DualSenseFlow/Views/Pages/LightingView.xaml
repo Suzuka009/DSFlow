@@ -1,0 +1,221 @@
+<UserControl x:Class="DualSenseFlow.Views.Pages.LightingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel>
+        <!-- Header -->
+        <Grid Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Lighting &amp; LEDs" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Smooth 0°–360° HSV RGB Rainbow Cycle (default), static colors, breathing, player LEDs, and mic mute indicator."
+                           Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Rainbow Flow"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{Binding ActivateRainbowCycleCommand}"
+                        Margin="0,0,8,0" />
+                <Button Content="Pause / Resume"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Command="{Binding TogglePauseRgbCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Live Lightbar Preview Strip -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <TextBlock Text="Live Lightbar Output" Style="{StaticResource CardHeaderStyle}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding LiveHexColor}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Border Background="{DynamicResource StatusWarningSubtleBrush}" CornerRadius="5" Padding="8,2"
+                                Visibility="{Binding IsRgbPaused, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="PAUSED" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource StatusWarningBrush}" />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <Border Height="18" CornerRadius="9"
+                        Background="{Binding LivePreviewColor, Converter={StaticResource RgbToBrush}}">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.55"
+                                          Color="{Binding LivePreviewColor, Converter={StaticResource RgbToColor}}" />
+                    </Border.Effect>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Main RGB Mode & Tuning Card -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Lightbar Mode &amp; Animation" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Active LED Mode" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding AvailableLedModes}"
+                              SelectedItem="{Binding SelectedLedMode, Mode=TwoWay}" />
+                </Grid>
+
+                <!-- Cycle Speed -->
+                <StackPanel Visibility="{Binding ShowSpeedControl, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Cycle Speed (Ambient Fade → Fast RGB Flow)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{Binding CycleSpeed, StringFormat='{}{0:0.00} cyc/s'}" HorizontalAlignment="Right"
+                                   FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Grid>
+                    <Slider Minimum="0.02" Maximum="1.50" TickFrequency="0.02" IsSnapToTickEnabled="True"
+                            Value="{Binding CycleSpeed, Mode=TwoWay}" />
+                </StackPanel>
+
+                <!-- Brightness -->
+                <StackPanel Margin="0,0,0,12">
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Lightbar Brightness" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{Binding Brightness, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                                   FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Grid>
+                    <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding Brightness, Mode=TwoWay}" />
+                </StackPanel>
+
+                <!-- Saturation -->
+                <StackPanel Visibility="{Binding ShowSaturationControl, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="HSV Color Saturation" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{Binding Saturation, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
+                                   FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Grid>
+                    <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding Saturation, Mode=TwoWay}" />
+                </StackPanel>
+
+                <!-- Static / Breathing Color Picker -->
+                <Border Style="{StaticResource InsetSurfaceStyle}"
+                        Margin="0,4,0,0"
+                        Visibility="{Binding ShowStaticColorPicker, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <TextBlock Text="Custom Color Picker" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding StaticHexColor}" HorizontalAlignment="Right"
+                                       FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource AccentBrush}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="Red" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding StaticRed}" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="255" Value="{Binding StaticRed, Mode=TwoWay}" Margin="0,0,0,8" />
+
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="Green" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding StaticGreen}" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="255" Value="{Binding StaticGreen, Mode=TwoWay}" Margin="0,0,0,8" />
+
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="Blue" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{Binding StaticBlue}" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="255" Value="{Binding StaticBlue, Mode=TwoWay}" Margin="0,0,0,12" />
+
+                        <TextBlock Text="Quick Color Swatches" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#0070FF" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#0070FF" ToolTip="PlayStation Blue" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#FF18A8" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#FF18A8" ToolTip="Cyber Magenta" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#00E676" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#00E676" ToolTip="Emerald" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#FF6E00" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#FF6E00" ToolTip="Sunset Amber" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#FF1C30" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#FF1C30" ToolTip="Crimson Red" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#9B59FF" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#9B59FF" ToolTip="Ultraviolet" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#00E5FF" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#00E5FF" ToolTip="Electric Cyan" />
+                            <Button Width="28" Height="28" Margin="0,0,8,0" Background="#F4F4F6" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Cursor="Hand"
+                                    Command="{Binding ApplyColorSwatchCommand}" CommandParameter="#FFFFFF" ToolTip="Pure White" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Player Indicator LEDs & Mic Mute LED -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Player Indicator LEDs (5 White Dots)" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Pattern Preset" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding AvailablePlayerLedPresets}"
+                                  SelectedItem="{Binding SelectedPlayerLedPreset, Mode=TwoWay}" />
+                    </Grid>
+
+                    <TextBlock Text="Individual LED Mask (Left → Right)" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,8" />
+                    <UniformGrid Columns="5" Margin="0,0,0,14">
+                        <CheckBox Content="LED 1" IsChecked="{Binding PlayerLed1, Mode=TwoWay}" />
+                        <CheckBox Content="LED 2" IsChecked="{Binding PlayerLed2, Mode=TwoWay}" />
+                        <CheckBox Content="LED 3" IsChecked="{Binding PlayerLed3, Mode=TwoWay}" />
+                        <CheckBox Content="LED 4" IsChecked="{Binding PlayerLed4, Mode=TwoWay}" />
+                        <CheckBox Content="LED 5" IsChecked="{Binding PlayerLed5, Mode=TwoWay}" />
+                    </UniformGrid>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="LED Brightness" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding AvailableLedBrightnessLevels}"
+                                  SelectedItem="{Binding SelectedPlayerLedBrightness, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid>
+                        <TextBlock Text="Instant Switch (Disable Fade-In)" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
+                        <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding PlayerLedsInstant, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Microphone Mute LED" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
+                    <TextBlock Text="Controls the amber indicator LED on the DualSense mute button below the PS icon."
+                               Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+                    <TextBlock Text="Mute LED Behavior" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                    <ComboBox ItemsSource="{Binding AvailableMuteLedModes}"
+                              SelectedItem="{Binding SelectedMuteLedMode, Mode=TwoWay}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

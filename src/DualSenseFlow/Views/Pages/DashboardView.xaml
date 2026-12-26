@@ -1,0 +1,160 @@
+<UserControl x:Class="DualSenseFlow.Views.Pages.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DualSenseFlow.Controls">
+    <StackPanel>
+        <!-- Header Row -->
+        <Grid Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Dashboard" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Live DualSense telemetry, input visualizer, stick deadzones, and quick controls."
+                           Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Toggle RGB Pause"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Command="{Binding ToggleRgbPauseCommand}"
+                        Margin="0,0,8,0" />
+                <Button Content="Scan Controller"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{Binding RescanControllerCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 4 Top Telemetry Stat Cards -->
+        <UniformGrid Columns="4" Margin="0,0,0,16">
+            <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,12,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="CONNECTION" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{Binding ConnectionBadge}" Style="{StaticResource MetricValueStyle}" Margin="0,7,0,3" />
+                    <TextBlock Text="{Binding ControllerName}" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,12,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="BATTERY" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{Binding BatteryStatusText}" Style="{StaticResource MetricValueStyle}" Margin="0,7,0,8" />
+                    <ProgressBar Value="{Binding BatteryPercent}" Maximum="100" Height="4"
+                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,12,0" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="LIGHTBAR RGB" Style="{StaticResource EyebrowLabelStyle}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,7,0,3">
+                        <Border Width="12" Height="12" CornerRadius="6" Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Background="{Binding LiveLightbarColor, Converter={StaticResource RgbToBrush}}" />
+                        <TextBlock Text="{Binding RgbStatusText}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Text="Flag-isolated non-blocking LED stream" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SectionCardStyle}" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="EMULATION &amp; POLLING" Style="{StaticResource EyebrowLabelStyle}" />
+                    <TextBlock Text="{Binding EmulationStatusText}" FontSize="14.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,7,0,3" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding PollingRateHz, StringFormat='{}{0:0.0} Hz'}" />
+                        <Run Text="  •  " />
+                        <Run Text="{Binding MacAddress}" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Live Interactive Controller Visualizer Card -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Live DualSense Input Visualizer" Style="{StaticResource CardHeaderStyle}" />
+                        <TextBlock Text="Real-time analog sticks, radial deadzone rings, triggers, dual touchpad contacts, player LEDs, and active lightbar."
+                                   Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Border Grid.Column="1" Style="{StaticResource InsetSurfaceStyle}" Padding="11,6" VerticalAlignment="Center">
+                        <TextBlock FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}">
+                            <Run Text="RX " />
+                            <Run Text="{Binding PacketsReceived}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <Run Text="   TX " />
+                            <Run Text="{Binding PacketsSent}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </TextBlock>
+                    </Border>
+                </Grid>
+
+                <controls:DualSenseVisualizerControl Height="285"
+                                                     InputState="{Binding LiveInput}"
+                                                     LightbarColor="{Binding LiveLightbarColor}"
+                                                     LeftDeadzone="{Binding LeftDeadzone}"
+                                                     RightDeadzone="{Binding RightDeadzone}"
+                                                     PlayerLedMask="{Binding PlayerLedMask}"
+                                                     IsControllerConnected="{Binding IsConnected}"
+                                                     ShellFill="{DynamicResource VizShellBrush}"
+                                                     ShellInnerFill="{DynamicResource VizShellInnerBrush}"
+                                                     TouchpadFill="{DynamicResource VizTouchpadBrush}"
+                                                     ButtonIdleFill="{DynamicResource VizButtonIdleBrush}"
+                                                     OutlineBrush="{DynamicResource VizBorderBrush}"
+                                                     MutedTextBrush="{DynamicResource TextSecondaryBrush}"
+                                                     AccentBrush="{DynamicResource AccentBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Analog Stick Coordinates & Radial Deadzones -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <TextBlock Text="Left Analog Stick" Style="{StaticResource CardHeaderStyle}" />
+                        <TextBlock Text="{Binding LeftStickCoords}" HorizontalAlignment="Right"
+                                   FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                    </Grid>
+                    <Grid Margin="0,2,0,6">
+                        <TextBlock Text="Radial Inner Deadzone" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{Binding LeftDeadzone, StringFormat='{}{0:P0}'}" HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Grid>
+                    <Slider Minimum="0.0" Maximum="0.40" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                            Value="{Binding LeftDeadzone, Mode=TwoWay}" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource SectionCardStyle}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <TextBlock Text="Right Analog Stick" Style="{StaticResource CardHeaderStyle}" />
+                        <TextBlock Text="{Binding RightStickCoords}" HorizontalAlignment="Right"
+                                   FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                    </Grid>
+                    <Grid Margin="0,2,0,6">
+                        <TextBlock Text="Radial Inner Deadzone" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBlock Text="{Binding RightDeadzone, StringFormat='{}{0:P0}'}" HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Grid>
+                    <Slider Minimum="0.0" Maximum="0.40" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                            Value="{Binding RightDeadzone, Mode=TwoWay}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,244 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DualSenseFlow.Core.Models;
+using DualSenseFlow.Core.Profiles;
+
+namespace DualSenseFlow.Services;
+
+/// <summary>
+/// Persists JSON controller profiles and application settings under %APPDATA%\DualSenseFlow.
+/// Seeds curated built-in profiles on first run with "Default (Rainbow Flow)" active.
+/// </summary>
+public sealed class ProfileStorageService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private readonly string _baseDirectory;
+    private readonly string _profilesDirectory;
+    private readonly string _settingsFilePath;
+    private readonly List<ControllerProfile> _profiles = [];
+
+    public AppSettings Settings { get; private set; } = new();
+    public IReadOnlyList<ControllerProfile> Profiles => _profiles;
+    public ControllerProfile ActiveProfile { get; private set; }
+    public string StorageDirectory => _baseDirectory;
+
+    public event Action? ProfilesChanged;
+    public event Action<ControllerProfile>? ActiveProfileChanged;
+
+    public ProfileStorageService(string? overrideBaseDirectory = null)
+    {
+        _baseDirectory = overrideBaseDirectory ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "DualSenseFlow");
+        _profilesDirectory = Path.Combine(_baseDirectory, "profiles");
+        _settingsFilePath = Path.Combine(_baseDirectory, "settings.json");
+
+        Directory.CreateDirectory(_baseDirectory);
+        Directory.CreateDirectory(_profilesDirectory);
+
+        LoadSettings();
+        LoadOrSeedProfiles();
+
+        ActiveProfile = _profiles.FirstOrDefault(p => p.Id == Settings.ActiveProfileId)
+                        ?? _profiles.FirstOrDefault(p => p.Id == ProfilePresets.DefaultProfileId)
+                        ?? _profiles[0];
+
+        Settings.ActiveProfileId = ActiveProfile.Id;
+    }
+
+    private void LoadSettings()
+    {
+        try
+        {
+            if (File.Exists(_settingsFilePath))
+            {
+                string json = File.ReadAllText(_settingsFilePath);
+                var parsed = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                if (parsed is not null)
+                {
+                    Settings = parsed;
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // Recover gracefully with defaults
+        }
+
+        Settings = new AppSettings();
+        SaveSettings();
+    }
+
+    private void LoadOrSeedProfiles()
+    {
+        _profiles.Clear();
+
+        foreach (string file in Directory.GetFiles(_profilesDirectory, "*.json"))
+        {
+            try
+            {
+                string json = File.ReadAllText(file);
+                var profile = JsonSerializer.Deserialize<ControllerProfile>(json, JsonOptions);
+                if (profile is not null && !string.IsNullOrWhiteSpace(profile.Id))
+                {
+                    _profiles.Add(profile);
+                }
+            }
+            catch
+            {
+                // Skip corrupted JSON rather than crashing startup
+            }
+        }
+
+        if (_profiles.Count == 0)
+        {
+            foreach (var preset in ProfilePresets.CreateDefaults())
+            {
+                _profiles.Add(preset);
+                WriteProfileToDisk(preset);
+            }
+        }
+        else
+        {
+            // Keep default profile first in list for tidy UX
+            _profiles.Sort((a, b) =>
+            {
+                if (a.Id == ProfilePresets.DefaultProfileId) return -1;
+                if (b.Id == ProfilePresets.DefaultProfileId) return 1;
+                return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+        }
+    }
+
+    public void SaveSettings()
+    {
+        try
+        {
+            string json = JsonSerializer.Serialize(Settings, JsonOptions);
+            File.WriteAllText(_settingsFilePath, json);
+        }
+        catch
+        {
+            // Avoid crashing if disk is momentarily locked
+        }
+    }
+
+    public void SaveProfile(ControllerProfile profile)
+    {
+        int idx = _profiles.FindIndex(p => p.Id == profile.Id);
+        if (idx >= 0)
+        {
+            _profiles[idx] = profile;
+        }
+        else
+        {
+            _profiles.Add(profile);
+        }
+
+        WriteProfileToDisk(profile);
+        ProfilesChanged?.Invoke();
+    }
+
+    public ControllerProfile CreateNewProfile(string name, string? description = null)
+    {
+        var profile = new ControllerProfile
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Name = string.IsNullOrWhiteSpace(name) ? $"Profile {_profiles.Count + 1}" : name.Trim(),
+            Description = description ?? "Custom DualSense profile with Rainbow RGB cycling.",
+            IsBuiltIn = false
+        };
+
+        _profiles.Add(profile);
+        WriteProfileToDisk(profile);
+        ProfilesChanged?.Invoke();
+        return profile;
+    }
+
+    public ControllerProfile DuplicateProfile(ControllerProfile source, string? newName = null)
+    {
+        string targetName = string.IsNullOrWhiteSpace(newName) ? $"{source.Name} (Copy)" : newName.Trim();
+        var copy = source.Clone(targetName, clearBuiltIn: true);
+        _profiles.Add(copy);
+        WriteProfileToDisk(copy);
+        ProfilesChanged?.Invoke();
+        return copy;
+    }
+
+    public bool DeleteProfile(string profileId)
+    {
+        if (_profiles.Count <= 1)
+            return false;
+
+        var target = _profiles.FirstOrDefault(p => p.Id == profileId);
+        if (target is null)
+            return false;
+
+        _profiles.Remove(target);
+        try
+        {
+            string path = GetProfilePath(profileId);
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch { /* ignore */ }
+
+        if (ActiveProfile.Id == profileId)
+        {
+            SetActiveProfile(_profiles[0].Id);
+        }
+
+        ProfilesChanged?.Invoke();
+        return true;
+    }
+
+    public bool SetActiveProfile(string profileId)
+    {
+        var match = _profiles.FirstOrDefault(p => p.Id == profileId);
+        if (match is null)
+            return false;
+
+        ActiveProfile = match;
+        Settings.ActiveProfileId = match.Id;
+        SaveSettings();
+        ActiveProfileChanged?.Invoke(match);
+        return true;
+    }
+
+    public void ResetBuiltInDefaults()
+    {
+        foreach (var preset in ProfilePresets.CreateDefaults())
+        {
+            SaveProfile(preset);
+        }
+        SetActiveProfile(ProfilePresets.DefaultProfileId);
+    }
+
+    private string GetProfilePath(string id)
+    {
+        string safe = string.Concat(id.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'));
+        if (string.IsNullOrEmpty(safe)) safe = "profile";
+        return Path.Combine(_profilesDirectory, $"{safe}.json");
+    }
+
+    private void WriteProfileToDisk(ControllerProfile profile)
+    {
+        try
+        {
+            string json = JsonSerializer.Serialize(profile, JsonOptions);
+            File.WriteAllText(GetProfilePath(profile.Id), json);
+        }
+        catch
+        {
+            // Ignore transient IO failures
+        }
+    }
+}

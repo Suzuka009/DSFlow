@@ -1,0 +1,302 @@
+<UserControl x:Class="DualSenseFlow.Views.Pages.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel>
+        <!-- Header -->
+        <StackPanel Margin="0,0,0,20">
+            <TextBlock Text="Settings &amp; Tray" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Customize eye-comfort themes, subtle accent colors, silent Windows startup, System Tray behavior, and alerts."
+                       Style="{StaticResource PageSubtitleStyle}" />
+        </StackPanel>
+
+        <!-- Appearance & Eye-Comfort Themes Card -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Appearance &amp; Themes" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                <TextBlock Text="Curated low-fatigue palettes that switch instantaneously without restarting."
+                           Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,16" />
+
+                <!-- 4 Eye-Comfort Theme Cards -->
+                <ItemsControl ItemsSource="{Binding ThemeOptions}" Margin="0,0,0,18">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Cursor="Hand"
+                                    Margin="0,0,10,0"
+                                    Padding="0"
+                                    BorderThickness="0"
+                                    Background="Transparent"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch"
+                                    Command="{Binding DataContext.SelectThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Id}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="ThemeCard"
+                                                CornerRadius="10"
+                                                Padding="12">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                                    <Setter Property="BorderThickness" Value="1" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                            <Setter Property="BorderThickness" Value="1.5" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ThemeCard" Property="Opacity" Value="0.92" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+
+                                <StackPanel>
+                                    <!-- Mini Theme Surface Preview -->
+                                    <Border Height="42"
+                                            CornerRadius="6"
+                                            Background="{Binding SwatchCanvas}"
+                                            BorderBrush="{Binding SwatchBorder}"
+                                            BorderThickness="1"
+                                            Padding="6"
+                                            Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" CornerRadius="3" Background="{Binding SwatchCard}" />
+                                            <Border Grid.Column="2" CornerRadius="3" Background="{Binding SwatchCard}" BorderBrush="{Binding SwatchBorder}" BorderThickness="1" />
+                                        </Grid>
+                                    </Border>
+
+                                    <Grid>
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <Border HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Width="16" Height="16"
+                                                CornerRadius="8"
+                                                Background="{DynamicResource AccentBrush}"
+                                                Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                                            <Path Data="{StaticResource IconCheckmark}"
+                                                  Stroke="{DynamicResource AccentForegroundBrush}"
+                                                  StrokeThickness="1.8"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"
+                                                  Stretch="Uniform"
+                                                  Width="9" Height="9" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Description}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Subtle Accent Color Picker -->
+                <TextBlock Text="Subtle Accent Color" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,3" />
+                <TextBlock Text="Tasteful hardware highlight applied to active states, sliders, toggles, and selected cards."
+                           Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,10" />
+
+                <ItemsControl ItemsSource="{Binding AccentOptions}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Cursor="Hand"
+                                    Margin="0,0,10,0"
+                                    Padding="0"
+                                    BorderThickness="0"
+                                    Background="Transparent"
+                                    HorizontalContentAlignment="Stretch"
+                                    Command="{Binding DataContext.SelectAccentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Id}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="AccentPill" CornerRadius="8" Padding="11,9">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                                    <Setter Property="BorderThickness" Value="1" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                            <Setter Property="BorderThickness" Value="1.5" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="13" Height="13"
+                                             Fill="{Binding SwatchHex}"
+                                             Stroke="{DynamicResource CardBorderBrush}"
+                                             StrokeThickness="1"
+                                             Margin="0,0,9,0" />
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Windows Startup & System Tray Card -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Windows Startup &amp; Background Tray" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,14">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Start with Windows" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding StartupRegistryStatus}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,14">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Start Minimized to System Tray" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Launch completely hidden in the Windows System Tray (zero window flash or taskbar icon) while running Continuous RGB cycling and controller features."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding StartMinimizedToTray, Mode=TwoWay}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,14">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Minimize to System Tray" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Minimizing the dashboard hides it cleanly into the System Tray and pauses UI rendering for ultra-low CPU/RAM usage."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding MinimizeToTray, Mode=TwoWay}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                <Grid>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Close Window to System Tray" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Clicking close (×) keeps DualSenseFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding CloseToTray, Mode=TwoWay}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Controller Lifecycle & Notifications -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Controller Behavior &amp; Battery Alerts" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,14">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Auto-Apply Active Profile on Connect / Reconnect" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Automatically re-applies Continuous RGB cycling, adaptive triggers, player LEDs, and emulation mode whenever your DualSense reconnects."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding AutoApplyProfileOnConnect, Mode=TwoWay}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,14">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Reset Controller &amp; Release Virtual Pad on Exit" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Cleanly clears adaptive trigger resistance, stops rumble motors, releases LEDs, and disconnects ViGEm on app exit."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding ResetControllerOnExit, Mode=TwoWay}" />
+                </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                <Grid Margin="0,0,0,10">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Low-Battery Windows Notifications" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Display a native Windows tray alert when controller battery drops below the configured threshold."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding EnableLowBatteryNotifications, Mode=TwoWay}" />
+                </Grid>
+
+                <Grid Margin="0,4,0,4">
+                    <TextBlock Text="Low-Battery Alert Threshold" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Text="{Binding LowBatteryThresholdPercent, StringFormat='{}{0}%'}" HorizontalAlignment="Right"
+                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                </Grid>
+                <Slider Minimum="5" Maximum="40" TickFrequency="5" IsSnapToTickEnabled="True"
+                        Value="{Binding LowBatteryThresholdPercent, Mode=TwoWay}" />
+            </StackPanel>
+        </Border>
+
+        <!-- About Card -->
+        <Border Style="{StaticResource SectionCardStyle}">
+            <StackPanel>
+                <TextBlock Text="About DualSenseFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
+                <TextBlock Text="DualSenseFlow v1.1.0  •  Native .NET 8 WPF  •  USB (0x02) &amp; Bluetooth (0x31 + CRC-32 0xA2) HID Engine"
+                           Style="{StaticResource FieldLabelStyle}" />
+                <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
+                    <Run Text="Profiles &amp; Config Path: " />
+                    <Run Text="{Binding StorageDirectory, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Brushed Graphite: Neutral dark titanium/graphite hardware aesthetic -->
+    <SolidColorBrush x:Key="AppCanvasBrush" Color="#161719" />
+    <SolidColorBrush x:Key="TitleBarSurfaceBrush" Color="#1A1B1E" />
+    <SolidColorBrush x:Key="SidebarSurfaceBrush" Color="#1B1C1F" />
+    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#222428" />
+    <SolidColorBrush x:Key="CardElevatedBrush" Color="#292B30" />
+    <SolidColorBrush x:Key="CardHoverBrush" Color="#31343A" />
+    <SolidColorBrush x:Key="CardSelectedBrush" Color="#2C2E34" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#35383F" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#2C2E34" />
+    <SolidColorBrush x:Key="TrackBackgroundBrush" Color="#30333A" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F2F2F4" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9FA2AA" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#72757E" />
+
+    <SolidColorBrush x:Key="StatusSuccessBrush" Color="#5BD48B" />
+    <SolidColorBrush x:Key="StatusSuccessSubtleBrush" Color="#203128" />
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="#F0B970" />
+    <SolidColorBrush x:Key="StatusWarningSubtleBrush" Color="#342B1E" />
+    <SolidColorBrush x:Key="StatusDangerBrush" Color="#ED6E7B" />
+    <SolidColorBrush x:Key="CloseHoverBrush" Color="#C42B1C" />
+
+    <!-- Controller Visualizer Palette -->
+    <SolidColorBrush x:Key="VizShellBrush" Color="#2B2E34" />
+    <SolidColorBrush x:Key="VizShellInnerBrush" Color="#1F2126" />
+    <SolidColorBrush x:Key="VizTouchpadBrush" Color="#16181C" />
+    <SolidColorBrush x:Key="VizButtonIdleBrush" Color="#393D45" />
+    <SolidColorBrush x:Key="VizBorderBrush" Color="#4F545E" />
+</ResourceDictionary>
