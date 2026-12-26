@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:vm="clr-namespace:DualSenseFlow.ViewModels">
+             xmlns:vm="clr-namespace:DualSenseFlow.ViewModels"
+             xmlns:controls="clr-namespace:DualSenseFlow.Controls">
     <UserControl.Resources>
         <DataTemplate x:Key="TriggerEditorTemplate" DataType="{x:Type vm:TriggerEditorViewModel}">
             <Border Style="{StaticResource SectionCardStyle}">
@@ -12,91 +13,84 @@
                     <TextBlock Text="Trigger Effect Mode" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
                     <ComboBox ItemsSource="{Binding AvailableModes}"
                               SelectedItem="{Binding Mode, Mode=TwoWay}"
+                              ToolTip="Select native mechanical trigger resistance mode for this trigger"
                               Margin="0,0,0,14" />
 
                     <StackPanel Visibility="{Binding ShowStartPosition, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                         <Grid>
                             <TextBlock Text="Start Zone (0–9)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding StartPosition}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding StartPosition, Mode=TwoWay}" Minimum="0" Maximum="9" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="0" Maximum="9" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Trigger travel zone (0 = top, 9 = bottom) where resistance engages"
                                 Value="{Binding StartPosition, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding ShowEndPosition, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                         <Grid>
                             <TextBlock Text="End / Release Zone (1–9)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding EndPosition}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding EndPosition, Mode=TwoWay}" Minimum="1" Maximum="9" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="1" Maximum="9" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Trigger travel zone where resistance snaps or releases"
                                 Value="{Binding EndPosition, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding ShowStrength, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                         <Grid>
                             <TextBlock Text="{Binding StrengthLabel}" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding Strength}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding Strength, Mode=TwoWay}" Minimum="1" Maximum="8" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Primary resistance or motor force level (1 = light, 8 = maximum)"
                                 Value="{Binding Strength, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding ShowSecondaryStrength, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                         <Grid>
                             <TextBlock Text="{Binding SecondaryStrengthLabel}" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding SecondaryStrength}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding SecondaryStrength, Mode=TwoWay}" Minimum="1" Maximum="8" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Secondary snap-back or high-amplitude resistance level (1–8)"
                                 Value="{Binding SecondaryStrength, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding ShowFrequency, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                         <Grid>
                             <TextBlock Text="Vibration Frequency (Hz)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding Frequency, StringFormat='{}{0} Hz'}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding Frequency, Mode=TwoWay}" Minimum="1" Maximum="60" FormatString="0" Suffix=" Hz" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Trigger recoil / oscillation rate in Hertz"
                                 Value="{Binding Frequency, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding ShowPeriod, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                         <Grid>
                             <TextBlock Text="Oscillation Period (0.1s steps)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding Period}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding Period, Mode=TwoWay}" Minimum="0" Maximum="20" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="0" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Duration of each machine-effect oscillation cycle"
                                 Value="{Binding Period, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding ShowGallopFeet, Converter={StaticResource BoolToVis}}">
                         <Grid>
                             <TextBlock Text="First Foot Timing (0–6)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding FirstFoot}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding FirstFoot, Mode=TwoWay}" Minimum="0" Maximum="6" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="0" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="First pulse timing offset for Galloping effect"
                                 Value="{Binding FirstFoot, Mode=TwoWay}" Margin="0,0,0,8" />
 
                         <Grid>
                             <TextBlock Text="Second Foot Timing (1–7)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding SecondFoot}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding SecondFoot, Mode=TwoWay}" Minimum="1" Maximum="7" FormatString="0" IsInteger="True" />
                         </Grid>
                         <Slider Minimum="1" Maximum="7" TickFrequency="1" IsSnapToTickEnabled="True"
+                                ToolTip="Second pulse timing offset for Galloping effect"
                                 Value="{Binding SecondFoot, Mode=TwoWay}" />
                     </StackPanel>
                 </StackPanel>
@@ -112,14 +106,18 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Text="Adaptive Triggers &amp; Haptics" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Triggers &amp; Haptics" Style="{StaticResource PageTitleStyle}" />
                 <TextBlock Text="Independent native DualSense L2 &amp; R2 trigger resistance effects plus rumble &amp; haptic intensity tuning."
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Link L2 &amp; R2" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" Margin="0,0,8,0" />
-                <ui:ToggleSwitch IsChecked="{Binding LinkTriggers, Mode=TwoWay}" Margin="0,0,12,0" />
-                <Button Content="Reset Triggers" Style="{StaticResource SecondaryActionButtonStyle}" Command="{Binding ResetBothTriggersCommand}" />
+                <ui:ToggleSwitch IsChecked="{Binding LinkTriggers, Mode=TwoWay}"
+                                 ToolTip="Mirror all L2 trigger changes automatically onto R2"
+                                 Margin="0,0,12,0" />
+                <Button Content="Reset Triggers" Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Clear resistance on both L2 and R2 back to Off"
+                        Command="{Binding ResetBothTriggersCommand}" />
             </StackPanel>
         </Grid>
 
@@ -164,12 +162,15 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button Content="L2" Padding="9,4" Margin="0,0,4,0" Style="{StaticResource SecondaryActionButtonStyle}"
+                                                ToolTip="Apply this preset to the Left Trigger (L2)"
                                                 Command="{Binding DataContext.ApplyPresetToLeftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" />
                                         <Button Content="R2" Padding="9,4" Margin="0,0,4,0" Style="{StaticResource SecondaryActionButtonStyle}"
+                                                ToolTip="Apply this preset to the Right Trigger (R2)"
                                                 Command="{Binding DataContext.ApplyPresetToRightCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" />
                                         <Button Content="Both" Padding="10,4" Style="{StaticResource PrimaryActionButtonStyle}"
+                                                ToolTip="Apply this preset to both L2 and R2 triggers"
                                                 Command="{Binding DataContext.ApplyPresetToBothCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" />
                                     </StackPanel>
@@ -187,8 +188,12 @@
                 <Grid Margin="0,0,0,14">
                     <TextBlock Text="Haptics &amp; Rumble Motors" Style="{StaticResource CardHeaderStyle}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Test Pulse" Style="{StaticResource PrimaryActionButtonStyle}" Command="{Binding PulseTestRumbleCommand}" Margin="0,0,8,0" />
-                        <Button Content="Stop Motors" Style="{StaticResource SecondaryActionButtonStyle}" Command="{Binding StopRumbleCommand}" />
+                        <Button Content="Test Pulse" Style="{StaticResource PrimaryActionButtonStyle}"
+                                ToolTip="Fire a brief vibration pulse to verify controller rumble motors"
+                                Command="{Binding PulseTestRumbleCommand}" Margin="0,0,8,0" />
+                        <Button Content="Stop Motors" Style="{StaticResource SecondaryActionButtonStyle}"
+                                ToolTip="Immediately stop all active test vibration"
+                                Command="{Binding StopRumbleCommand}" />
                     </StackPanel>
                 </Grid>
 
@@ -202,40 +207,43 @@
                     <StackPanel Grid.Column="0">
                         <Grid>
                             <TextBlock Text="Left Motor Test (Heavy / Low Freq)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding TestLeftMotor}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding TestLeftMotor, Mode=TwoWay}" Minimum="0" Maximum="255" FormatString="0" IsInteger="True" />
                         </Grid>
-                        <Slider Minimum="0" Maximum="255" Value="{Binding TestLeftMotor, Mode=TwoWay}" />
+                        <Slider Minimum="0" Maximum="255"
+                                ToolTip="Directly drive the heavy low-frequency left rumble motor (0–255)"
+                                Value="{Binding TestLeftMotor, Mode=TwoWay}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
                         <Grid>
                             <TextBlock Text="Right Motor Test (Light / High Freq)" Style="{StaticResource FieldLabelStyle}" />
-                            <TextBlock Text="{Binding TestRightMotor}" HorizontalAlignment="Right"
-                                       FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <controls:EditableNumericReadout Value="{Binding TestRightMotor, Mode=TwoWay}" Minimum="0" Maximum="255" FormatString="0" IsInteger="True" />
                         </Grid>
-                        <Slider Minimum="0" Maximum="255" Value="{Binding TestRightMotor, Mode=TwoWay}" />
+                        <Slider Minimum="0" Maximum="255"
+                                ToolTip="Directly drive the crisp high-frequency right rumble motor (0–255)"
+                                Value="{Binding TestRightMotor, Mode=TwoWay}" />
                     </StackPanel>
                 </Grid>
 
                 <Grid Margin="0,0,0,4">
                     <TextBlock Text="Master Rumble &amp; Haptics Intensity Scale" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBlock Text="{Binding MasterIntensityPercent, StringFormat='{}{0:0}%'}" HorizontalAlignment="Right"
-                               FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <controls:EditableNumericReadout Value="{Binding MasterIntensityPercent, Mode=TwoWay}" Minimum="0" Maximum="100" FormatString="0" Suffix="%" IsInteger="True" />
                 </Grid>
                 <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                        ToolTip="Global multiplier scaling all game and test rumble strength"
                         Value="{Binding MasterIntensityPercent, Mode=TwoWay}" Margin="0,0,0,14" />
 
                 <Grid Margin="0,0,0,10">
                     <TextBlock Text="Improved Full-Scale DualSense Rumble (Firmware ≥ 0224)" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
-                    <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding UseImprovedRumble, Mode=TwoWay}" />
+                    <ui:ToggleSwitch HorizontalAlignment="Right"
+                                     ToolTip="Use Sony's improved rumble emulation flag for richer haptic texture"
+                                     IsChecked="{Binding UseImprovedRumble, Mode=TwoWay}" />
                 </Grid>
                 <Grid>
-                    <TextBlock Text="Forward Game Rumble from ViGEm Virtual Controller" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
-                    <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding ForwardEmulatedRumble, Mode=TwoWay}" />
+                    <TextBlock Text="Forward Game Rumble from Virtual Controller" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
+                    <ui:ToggleSwitch HorizontalAlignment="Right"
+                                     ToolTip="Route rumble feedback from emulated Xbox 360 / DS4 games to your controller"
+                                     IsChecked="{Binding ForwardEmulatedRumble, Mode=TwoWay}" />
                 </Grid>
             </StackPanel>
         </Border>

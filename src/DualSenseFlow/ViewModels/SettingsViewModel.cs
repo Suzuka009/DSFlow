@@ -1,7 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DualSenseFlow.Controls;
+using DualSenseFlow.Core.Drivers;
 using DualSenseFlow.Core.Models;
+using DualSenseFlow.Core.Packs;
 using DualSenseFlow.Core.Updates;
 using DualSenseFlow.Services;
 
@@ -18,14 +22,14 @@ public sealed partial class ThemeOptionItem : ObservableObject
 
     [ObservableProperty] private bool _isSelected;
 
-    public ThemeOptionItem(ThemeDescriptor desc)
+    public ThemeOptionItem(ThemeDescriptor d)
     {
-        Id = desc.Id;
-        Name = desc.Name;
-        Description = desc.Description;
-        SwatchCanvas = desc.SwatchCanvas;
-        SwatchCard = desc.SwatchCard;
-        SwatchBorder = desc.SwatchBorder;
+        Id = d.Id;
+        Name = d.Name;
+        Description = d.Description;
+        SwatchCanvas = d.SwatchCanvas;
+        SwatchCard = d.SwatchCard;
+        SwatchBorder = d.SwatchBorder;
     }
 }
 
@@ -33,15 +37,84 @@ public sealed partial class AccentOptionItem : ObservableObject
 {
     public AppAccentId Id { get; }
     public string Name { get; }
-    public string SwatchHex { get; }
-
+    [ObservableProperty] private string _swatchHex;
     [ObservableProperty] private bool _isSelected;
 
-    public AccentOptionItem(AccentDescriptor desc)
+    public AccentOptionItem(AccentDescriptor d)
     {
-        Id = desc.Id;
-        Name = desc.Name;
-        SwatchHex = desc.SwatchHex;
+        Id = d.Id;
+        Name = d.Name;
+        _swatchHex = d.SwatchHex;
+    }
+}
+
+public sealed partial class ControllerPackItemViewModel : ObservableObject
+{
+    public string Id { get; }
+    public string Name { get; }
+    public string SizeLabel { get; }
+    public string Description { get; }
+
+    [ObservableProperty] private bool _isInstalled;
+    [ObservableProperty] private bool _hasUpdate;
+    [ObservableProperty] private bool _isDownloading;
+    [ObservableProperty] private double _downloadProgress;
+    [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private string _primaryButtonText = "Download";
+
+    public ControllerPackItemViewModel(ControllerPackStatusDto dto)
+    {
+        Id = dto.Id;
+        Name = dto.Name;
+        SizeLabel = dto.SizeLabel;
+        Description = dto.Description;
+        UpdateFrom(dto);
+    }
+
+    public void UpdateFrom(ControllerPackStatusDto dto)
+    {
+        IsInstalled = dto.IsInstalled;
+        HasUpdate = dto.HasUpdate;
+        IsDownloading = dto.IsDownloading;
+        DownloadProgress = dto.DownloadProgressPercent;
+        StatusMessage = dto.StatusMessage;
+        PrimaryButtonText = dto.IsDownloading
+            ? "Installing..."
+            : dto.HasUpdate ? "Update" : dto.IsInstalled ? "Reinstall" : "Download";
+    }
+}
+
+public sealed partial class DriverItemViewModel : ObservableObject
+{
+    public string Id { get; }
+    public string Name { get; }
+    public string Description { get; }
+
+    [ObservableProperty] private bool _isInstalled;
+    [ObservableProperty] private bool _hasUpdate;
+    [ObservableProperty] private bool _isInstalling;
+    [ObservableProperty] private double _progressPercent;
+    [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private string _actionButtonText = "Download & Install";
+
+    public DriverItemViewModel(DriverStatusDto dto)
+    {
+        Id = dto.Id;
+        Name = dto.Name;
+        Description = dto.Description;
+        UpdateFrom(dto);
+    }
+
+    public void UpdateFrom(DriverStatusDto dto)
+    {
+        IsInstalled = dto.IsInstalled;
+        HasUpdate = dto.HasUpdate;
+        IsInstalling = dto.IsInstalling;
+        ProgressPercent = dto.ProgressPercent;
+        StatusMessage = dto.StatusMessage;
+        ActionButtonText = dto.IsInstalling
+            ? "Installing..."
+            : dto.HasUpdate ? "Update Driver" : dto.IsInstalled ? "Reinstall" : "Download & Install";
     }
 }
 
@@ -53,26 +126,44 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<ThemeOptionItem> ThemeOptions { get; } = [];
     public ObservableCollection<AccentOptionItem> AccentOptions { get; } = [];
+    public ObservableCollection<ControllerPackItemViewModel> PackItems { get; } = [];
+    public ObservableCollection<DriverItemViewModel> DriverItems { get; } = [];
+
+    public IReadOnlyList<OverlayCornerPosition> AvailableOverlayPositions { get; } = Enum.GetValues<OverlayCornerPosition>();
+
+    [ObservableProperty] private bool _isCustomAccentSelected;
+    [ObservableProperty] private string _customAccentHex = "#7AA8E8";
 
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _startMinimizedToTray;
-    [ObservableProperty] private bool _minimizeToTray;
-    [ObservableProperty] private bool _closeToTray;
-    [ObservableProperty] private bool _autoApplyProfileOnConnect;
-    [ObservableProperty] private bool _resetControllerOnExit;
-    [ObservableProperty] private bool _enableLowBatteryNotifications;
-    [ObservableProperty] private int _lowBatteryThresholdPercent;
-    [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
+    [ObservableProperty] private bool _minimizeToTray = true;
+    [ObservableProperty] private bool _closeToTray = true;
+    [ObservableProperty] private bool _autoApplyProfileOnConnect = true;
+    [ObservableProperty] private bool _resetControllerOnExit = true;
+
+    // Battery & Fullscreen Overlay Toast
+    [ObservableProperty] private bool _enableLowBatteryNotifications = true;
+    [ObservableProperty] private int _lowBatteryThresholdPercent = 20;
+    [ObservableProperty] private int _criticalBatteryThresholdPercent = 10;
+    [ObservableProperty] private bool _notifyOnFullCharge = true;
+    [ObservableProperty] private bool _enableFullscreenOverlayToast = true;
+    [ObservableProperty] private OverlayCornerPosition _overlayPosition = OverlayCornerPosition.TopRight;
+
     [ObservableProperty] private string _startupRegistryStatus = string.Empty;
     [ObservableProperty] private string _storageDirectory = string.Empty;
 
-    // Auto-Updater UI properties
-    [ObservableProperty] private string _currentVersionText = "v1.3.0";
+    // Driver Manager update state
+    [ObservableProperty] private bool _isCheckingDriverUpdates;
+    [ObservableProperty] private string _driverSectionStatus = "Managed Windows virtual gamepad & controller drivers.";
+
+    // Auto-Updater properties
+    [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
+    [ObservableProperty] private string _currentVersionText = "v1.4.0";
     [ObservableProperty] private bool _isCheckingUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
     [ObservableProperty] private double _downloadProgressPercent;
     [ObservableProperty] private bool _isUpdateAvailable;
-    [ObservableProperty] private string _latestVersionText = string.Empty;
+    [ObservableProperty] private string _latestVersionText = "v1.4.0";
     [ObservableProperty] private string _releaseNotesSummary = string.Empty;
     [ObservableProperty] private string _updateStatusMessage = "Up to date";
 
@@ -104,10 +195,15 @@ public sealed partial class SettingsViewModel : ObservableObject
             ResetControllerOnExit = s.ResetControllerOnExit;
             EnableLowBatteryNotifications = s.EnableLowBatteryNotifications;
             LowBatteryThresholdPercent = s.LowBatteryThresholdPercent;
+            CriticalBatteryThresholdPercent = s.CriticalBatteryThresholdPercent;
+            NotifyOnFullCharge = s.NotifyOnFullCharge;
+            EnableFullscreenOverlayToast = s.EnableFullscreenOverlayToast;
+            OverlayPosition = s.OverlayPosition;
             AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
+            CustomAccentHex = string.IsNullOrWhiteSpace(s.CustomAccentHex) ? "#7AA8E8" : s.CustomAccentHex;
             StorageDirectory = _ipc.StorageDirectory;
 
-            SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
+            SyncAppearanceSelection(s.Theme, s.Accent);
             UpdateRegistryHint();
             RefreshUpdateStatus();
         }
@@ -119,7 +215,36 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public void RefreshUpdateStatus()
     {
-        ApplyUpdateSnapshot(_ipc.Telemetry.UpdateStatus);
+        var t = _ipc.Telemetry;
+        ApplyUpdateSnapshot(t.UpdateStatus);
+        SyncPacks(t.Packs);
+        SyncDrivers(t.Drivers);
+    }
+
+    private void SyncPacks(List<ControllerPackStatusDto>? packs)
+    {
+        if (packs is null) return;
+        foreach (var dto in packs)
+        {
+            var existing = PackItems.FirstOrDefault(p => p.Id == dto.Id);
+            if (existing is null)
+                PackItems.Add(new ControllerPackItemViewModel(dto));
+            else
+                existing.UpdateFrom(dto);
+        }
+    }
+
+    private void SyncDrivers(List<DriverStatusDto>? drivers)
+    {
+        if (drivers is null) return;
+        foreach (var dto in drivers)
+        {
+            var existing = DriverItems.FirstOrDefault(d => d.Id == dto.Id);
+            if (existing is null)
+                DriverItems.Add(new DriverItemViewModel(dto));
+            else
+                existing.UpdateFrom(dto);
+        }
     }
 
     private void ApplyUpdateSnapshot(UpdateStatusSnapshot u)
@@ -136,11 +261,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (u.DownloadProgressPercent >= 100 &&
             u.StatusMessage.StartsWith("Installing update", StringComparison.OrdinalIgnoreCase))
         {
-            // Release the --ui process lock on DSFlow.exe immediately so apply_update.ps1 can replace it cleanly
             _ = Task.Run(async () =>
             {
                 await Task.Delay(150).ConfigureAwait(false);
-                if (System.Windows.Application.Current is App app)
+                if (Application.Current is App app)
                     app.TerminateUiProcess();
                 else
                     Environment.Exit(0);
@@ -155,6 +279,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         foreach (var item in AccentOptions)
             item.IsSelected = item.Id == activeAccent;
+
+        IsCustomAccentSelected = activeAccent == AppAccentId.Custom;
     }
 
     [RelayCommand]
@@ -169,6 +295,72 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _themeService.SetAccent(accentId);
         SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
+    }
+
+    [RelayCommand]
+    private void PickCustomAccentColor()
+    {
+        var dlg = new ColorPickerDialog(CustomAccentHex, "Pick Custom Accent Color")
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dlg.ShowDialog() == true)
+        {
+            CustomAccentHex = dlg.SelectedHex;
+            _themeService.SetCustomAccent(dlg.SelectedHex);
+            SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
+        }
+    }
+
+    [RelayCommand]
+    private void PreviewOverlayToast()
+    {
+        _ipc.PreviewOverlayToast();
+    }
+
+    [RelayCommand]
+    private void DownloadOrUpdatePack(string packId)
+    {
+        if (string.IsNullOrWhiteSpace(packId)) return;
+        _ipc.DownloadPack(packId);
+    }
+
+    [RelayCommand]
+    private void DeletePack(string packId)
+    {
+        if (string.IsNullOrWhiteSpace(packId)) return;
+        _ipc.DeletePack(packId);
+        _ipc.RefreshTelemetry();
+        SyncPacks(_ipc.Telemetry.Packs);
+    }
+
+    [RelayCommand]
+    private async Task CheckDriverUpdatesAsync()
+    {
+        if (IsCheckingDriverUpdates) return;
+        IsCheckingDriverUpdates = true;
+        DriverSectionStatus = "Checking driver repositories for updates...";
+        try
+        {
+            var list = await _ipc.CheckDriverUpdatesAsync();
+            SyncDrivers(list);
+            int updates = list.Count(d => d.HasUpdate);
+            DriverSectionStatus = updates > 0
+                ? $"{updates} driver update(s) available."
+                : "All detected drivers are up to date.";
+        }
+        finally
+        {
+            IsCheckingDriverUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    private void InstallDriver(string driverId)
+    {
+        if (string.IsNullOrWhiteSpace(driverId)) return;
+        _ipc.InstallDriver(driverId);
     }
 
     [RelayCommand]
@@ -204,25 +396,38 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_isLoading) return;
         _ipc.Settings.StartWithWindows = value;
         _ipc.PushAppSettings();
-        _isLoading = true;
-        StartWithWindows = _ipc.Settings.StartWithWindows;
-        _isLoading = false;
         UpdateRegistryHint();
     }
 
-    partial void OnStartMinimizedToTrayChanged(bool value) => Persist(s => s.StartMinimizedToTray = value);
-    partial void OnMinimizeToTrayChanged(bool value) => Persist(s => s.MinimizeToTray = value);
-    partial void OnCloseToTrayChanged(bool value) => Persist(s => s.CloseToTray = value);
-    partial void OnAutoApplyProfileOnConnectChanged(bool value) => Persist(s => s.AutoApplyProfileOnConnect = value);
-    partial void OnResetControllerOnExitChanged(bool value) => Persist(s => s.ResetControllerOnExit = value);
-    partial void OnEnableLowBatteryNotificationsChanged(bool value) => Persist(s => s.EnableLowBatteryNotifications = value);
-    partial void OnLowBatteryThresholdPercentChanged(int value) => Persist(s => s.LowBatteryThresholdPercent = Math.Clamp(value, 5, 50));
-    partial void OnAutoCheckUpdatesOnStartupChanged(bool value) => Persist(s => s.AutoCheckUpdatesOnStartup = value);
+    partial void OnStartMinimizedToTrayChanged(bool value) => PersistSettings();
+    partial void OnMinimizeToTrayChanged(bool value) => PersistSettings();
+    partial void OnCloseToTrayChanged(bool value) => PersistSettings();
+    partial void OnAutoApplyProfileOnConnectChanged(bool value) => PersistSettings();
+    partial void OnResetControllerOnExitChanged(bool value) => PersistSettings();
+    partial void OnEnableLowBatteryNotificationsChanged(bool value) => PersistSettings();
+    partial void OnLowBatteryThresholdPercentChanged(int value) => PersistSettings();
+    partial void OnCriticalBatteryThresholdPercentChanged(int value) => PersistSettings();
+    partial void OnNotifyOnFullChargeChanged(bool value) => PersistSettings();
+    partial void OnEnableFullscreenOverlayToastChanged(bool value) => PersistSettings();
+    partial void OnOverlayPositionChanged(OverlayCornerPosition value) => PersistSettings();
+    partial void OnAutoCheckUpdatesOnStartupChanged(bool value) => PersistSettings();
 
-    private void Persist(Action<AppSettings> update)
+    private void PersistSettings()
     {
         if (_isLoading) return;
-        update(_ipc.Settings);
+        var s = _ipc.Settings;
+        s.StartMinimizedToTray = StartMinimizedToTray;
+        s.MinimizeToTray = MinimizeToTray;
+        s.CloseToTray = CloseToTray;
+        s.AutoApplyProfileOnConnect = AutoApplyProfileOnConnect;
+        s.ResetControllerOnExit = ResetControllerOnExit;
+        s.EnableLowBatteryNotifications = EnableLowBatteryNotifications;
+        s.LowBatteryThresholdPercent = LowBatteryThresholdPercent;
+        s.CriticalBatteryThresholdPercent = CriticalBatteryThresholdPercent;
+        s.NotifyOnFullCharge = NotifyOnFullCharge;
+        s.EnableFullscreenOverlayToast = EnableFullscreenOverlayToast;
+        s.OverlayPosition = OverlayPosition;
+        s.AutoCheckUpdatesOnStartup = AutoCheckUpdatesOnStartup;
         _ipc.PushAppSettings();
     }
 }

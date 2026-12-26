@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.3.1)'
+        description: 'Release tag to publish (e.g. v1.4.0)'
         required: true
-        default: 'v1.3.1'
+        default: 'v1.4.0'
 
 permissions:
   contents: write
@@ -88,11 +88,12 @@ jobs:
           $notes = @"
           ### DSFlow $tag (Standalone Windows x64)
 
-          - **Ultra-Low-RAM Zero-WPF Background Daemon**: Single `DSFlow.exe` now runs in a pure native Win32 daemon mode by default (zero WPF, zero DirectX, zero WinForms loaded in memory), with a pure Win32 `Shell_NotifyIconW` tray menu and Named Pipe IPC (`DSFlow_IPC`).
-          - **On-Demand Disposable WPF UI (`--ui`)**: Opening DSFlow launches the minimalist WPF dashboard on demand and immediately terminates the UI process when closed or minimized to tray so 100% of WPF/DirectX memory drops to **0 MB**.
-          - **Aggressive Background Memory Floor**: Pre-allocated zero-allocation HID/RGB loops, Workstation GC, and post-init compacting GC + `EmptyWorkingSet` trimming.
-          - **Exact-Path GitHub Auto-Updater (Zero Leftovers)**: Checks GitHub Releases asynchronously 15s after startup (zero idle RAM via transient `HttpClient`), downloads and PE-verifies `DSFlow.exe` in `%TEMP%\DSFlow_Update\`, runs a hidden UTF-8 PowerShell helper (`apply_update.ps1`, safe for spaces & Unicode/Arabic paths) that permanently deletes the old `.exe`, moves the new binary directly into the exact same path, relaunches, and deletes `%TEMP%\DSFlow_Update\` completely.
-          - **Strict Single-File Executable**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
+          - **Multi-Controller Support & Grouped Emulation**: Auto-detects PlayStation (PS5 DualSense / Edge, PS4 DS4, PS3, PS2, PS1), Xbox (Series X|S, One, 360, Original), and Nintendo Switch (Pro Controller, Joy-Con L/R/Dual) with manufacturer-grouped dropdowns, auto-`Off` on disconnect (zero ghost controllers), and strict connection-order **Player 1–4** slot assignment.
+          - **Nintendo Switch SPI Flash Color Editor**: Automatically reads & backs up factory Joy-Con / Pro Controller colors (`0x6050`), renders authentic physical colors, writes custom Body/Buttons/Grip colors to SPI Flash, and restores factory colors in one click.
+          - **Context-Aware Dynamic Sidebar & 1:1 Vector Visualizer**: Adapts tabs and 1:1 vector controller silhouettes automatically to the connected hardware.
+          - **On-Demand Controller Packs & Smart Driver Manager**: Downloadable Controller Packs cached in `%LocalAppData%\DSFlow\Packs\` plus one-click silent installer & update checker for `ViGEmBus`, `HidHide`, and `BthPS3`.
+          - **UI/UX & Diagnostics Upgrades**: Sleek global sliders/dropdowns, hidden scrollbars, Cloud ToolTips, inline editable slider values, Custom HEX Accent Color Picker, drag-and-drop customizable Quick Color Swatches + Screen Eyedropper, Live Analog Stick Drift & 360° Circularity Tester, High-DPI Dynamic Battery % Tray Icon, and click-through Fullscreen Battery Overlay Toasts.
+          - **Ultra-Low-RAM Zero-WPF Daemon & Exact-Path Auto-Updater**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
 
           **SHA-256 (`DSFlow.exe`)**: ``${{ env.EXE_SHA256 }}``
           "@

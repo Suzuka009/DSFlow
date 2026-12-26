@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DualSenseFlow.Core.Input;
 using DualSenseFlow.Core.Models;
 using DualSenseFlow.Services;
 
@@ -13,6 +14,10 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
 
     public IReadOnlyList<GyroOutputMode> AvailableGyroModes { get; } = Enum.GetValues<GyroOutputMode>();
     public IReadOnlyList<GyroActivationMode> AvailableGyroActivations { get; } = Enum.GetValues<GyroActivationMode>();
+
+    // Context-aware hardware visibility
+    [ObservableProperty] private bool _showTouchpadSection = true;
+    [ObservableProperty] private bool _showGyroSection = true;
 
     [ObservableProperty] private bool _enableTouchpadMouse;
     [ObservableProperty] private double _touchpadSensitivity = 1.0;
@@ -40,6 +45,32 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     [ObservableProperty] private string _accelZText = "0.00 g";
     [ObservableProperty] private bool _isGyroActiveNow;
     [ObservableProperty] private string _calibrationStatusText = "Factory Calibration Loaded";
+
+    // Analog Stick & Drift Tester + Circularity Test
+    [ObservableProperty] private double _leftNormX;
+    [ObservableProperty] private double _leftNormY;
+    [ObservableProperty] private double _rightNormX;
+    [ObservableProperty] private double _rightNormY;
+    [ObservableProperty] private double _leftDeadzone = 0.08;
+    [ObservableProperty] private double _rightDeadzone = 0.08;
+
+    [ObservableProperty] private string _leftPrecisionText = "LX: +0.000   LY: +0.000";
+    [ObservableProperty] private string _rightPrecisionText = "RX: +0.000   RY: +0.000";
+    [ObservableProperty] private string _leftDriftPercentText = "0.0% drift";
+    [ObservableProperty] private string _rightDriftPercentText = "0.0% drift";
+    [ObservableProperty] private string _leftHealthBadge = "Healthy";
+    [ObservableProperty] private string _rightHealthBadge = "Healthy";
+    [ObservableProperty] private bool _isLeftDriftWarning;
+    [ObservableProperty] private bool _isRightDriftWarning;
+
+    [ObservableProperty] private bool _isCircularityTestEnabled;
+    [ObservableProperty] private string _leftCircularityText = "0.0% avg error";
+    [ObservableProperty] private string _rightCircularityText = "0.0% avg error";
+    [ObservableProperty] private int _circularityTick;
+    [ObservableProperty] private string _autoDeadzoneFeedback = "Leave sticks untouched and click Auto-Set Deadzone to measure & calibrate safely.";
+
+    public double[] LeftCircularitySectors { get; } = new double[StickDiagnosticsMath.CircularitySectorCount];
+    public double[] RightCircularitySectors { get; } = new double[StickDiagnosticsMath.CircularitySectorCount];
 
     public TouchpadGyroViewModel(IpcClientService ipc)
     {
@@ -71,6 +102,9 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
             InvertGyroX = g.InvertX;
             InvertGyroY = g.InvertY;
             L2ActivationThreshold = g.L2ActivationThreshold;
+
+            LeftDeadzone = _ipc.ActiveProfile.Sticks.LeftDeadzone;
+            RightDeadzone = _ipc.ActiveProfile.Sticks.RightDeadzone;
         }
         finally
         {
@@ -81,6 +115,20 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     public void RefreshTelemetry()
     {
         var t = _ipc.Telemetry;
+        var conn = t.Connection;
+
+        if (conn.IsConnected && conn.HardwareType != ControllerHardwareType.None)
+        {
+            var caps = ControllerCatalog.ForHardware(conn.HardwareType);
+            ShowTouchpadSection = caps.HasTouchpad;
+            ShowGyroSection = caps.HasGyro;
+        }
+        else
+        {
+            ShowTouchpadSection = true;
+            ShowGyroSection = true;
+        }
+
         var input = t.Input;
         GyroPitchText = $"{input.GyroPitchDps:+0.0;-0.0;0.0} °/s";
         GyroYawText = $"{input.GyroYawDps:+0.0;-0.0;0.0} °/s";
@@ -100,6 +148,77 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
             _wasCalibrating = false;
             CalibrationStatusText = "Zero-Bias Calibration Complete";
         }
+
+        // Analog Stick & Drift Diagnostics
+        LeftDeadzone = _ipc.ActiveProfile.Sticks.LeftDeadzone;
+        RightDeadzone = _ipc.ActiveProfile.Sticks.RightDeadzone;
+
+        var leftReport = StickDiagnosticsMath.EvaluateRestingDrift(input.LeftStickX, input.LeftStickY, LeftDeadzone);
+        var rightReport = StickDiagnosticsMath.EvaluateRestingDrift(input.RightStickX, input.RightStickY, RightDeadzone);
+
+        LeftNormX = leftReport.NormalizedX;
+        LeftNormY = leftReport.NormalizedY;
+        RightNormX = rightReport.NormalizedX;
+        RightNormY = rightReport.NormalizedY;
+
+        LeftPrecisionText = $"LX: {leftReport.NormalizedX:+0.000;-0.000;0.000}   LY: {leftReport.NormalizedY:+0.000;-0.000;0.000}";
+        RightPrecisionText = $"RX: {rightReport.NormalizedX:+0.000;-0.000;0.000}   RY: {rightReport.NormalizedY:+0.000;-0.000;0.000}";
+        LeftDriftPercentText = $"{leftReport.DriftPercent:0.0}% offset";
+        RightDriftPercentText = $"{rightReport.DriftPercent:0.0}% offset";
+
+        IsLeftDriftWarning = leftReport.Health == StickHealthStatus.DriftDetected;
+        IsRightDriftWarning = rightReport.Health == StickHealthStatus.DriftDetected;
+        LeftHealthBadge = leftReport.Health switch
+        {
+            StickHealthStatus.Healthy => "Healthy",
+            StickHealthStatus.MinorDrift => "Minor Offset (Masked)",
+            _ => "Stick Drift Detected"
+        };
+        RightHealthBadge = rightReport.Health switch
+        {
+            StickHealthStatus.Healthy => "Healthy",
+            StickHealthStatus.MinorDrift => "Minor Offset (Masked)",
+            _ => "Stick Drift Detected"
+        };
+
+        if (IsCircularityTestEnabled)
+        {
+            StickDiagnosticsMath.RecordCircularitySample(LeftCircularitySectors, LeftNormX, LeftNormY);
+            StickDiagnosticsMath.RecordCircularitySample(RightCircularitySectors, RightNormX, RightNormY);
+
+            var (lErr, lCnt) = StickDiagnosticsMath.ComputeCircularityError(LeftCircularitySectors);
+            var (rErr, rCnt) = StickDiagnosticsMath.ComputeCircularityError(RightCircularitySectors);
+
+            LeftCircularityText = lCnt > 0 ? $"{lErr:0.0}% avg error ({lCnt * 5}° swept)" : "Rotate L stick 360°...";
+            RightCircularityText = rCnt > 0 ? $"{rErr:0.0}% avg error ({rCnt * 5}° swept)" : "Rotate R stick 360°...";
+            CircularityTick++;
+        }
+    }
+
+    [RelayCommand]
+    private void ResetCircularityTest()
+    {
+        Array.Clear(LeftCircularitySectors);
+        Array.Clear(RightCircularitySectors);
+        LeftCircularityText = "0.0% avg error";
+        RightCircularityText = "0.0% avg error";
+        CircularityTick++;
+    }
+
+    [RelayCommand]
+    private void AutoSetDeadzones()
+    {
+        var input = _ipc.Telemetry.Input;
+        var l = StickDiagnosticsMath.EvaluateRestingDrift(input.LeftStickX, input.LeftStickY, LeftDeadzone);
+        var r = StickDiagnosticsMath.EvaluateRestingDrift(input.RightStickX, input.RightStickY, RightDeadzone);
+
+        _ipc.ActiveProfile.Sticks.LeftDeadzone = l.RecommendedDeadzone;
+        _ipc.ActiveProfile.Sticks.RightDeadzone = r.RecommendedDeadzone;
+        LeftDeadzone = l.RecommendedDeadzone;
+        RightDeadzone = r.RecommendedDeadzone;
+        _ipc.PushActiveProfile();
+
+        AutoDeadzoneFeedback = $"Auto-calibrated deadzones: Left {l.RecommendedDeadzone:P0} • Right {r.RecommendedDeadzone:P0} (saved to profile).";
     }
 
     private void SaveTouchpad()

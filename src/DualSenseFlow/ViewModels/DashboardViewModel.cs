@@ -15,6 +15,10 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private string _controllerName = "No Controller Detected";
+    [ObservableProperty] private ControllerHardwareType _hardwareType = ControllerHardwareType.DualSense;
+    [ObservableProperty] private SwitchControllerColors? _switchColors;
+    [ObservableProperty] private int _assignedPlayerSlot = 1;
+    [ObservableProperty] private string _visualizerHeading = "Live Controller Input Visualizer";
     [ObservableProperty] private string _connectionBadge = "Disconnected";
     [ObservableProperty] private string _macAddress = "—";
     [ObservableProperty] private int _batteryPercent;
@@ -67,11 +71,26 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         var t = _ipc.Telemetry;
         var conn = t.Connection;
+        var activeSlot = t.Players?.FirstOrDefault(p => p.SlotNumber == t.SelectedPlayerSlot && p.IsConnected)
+                         ?? t.Players?.FirstOrDefault(p => p.IsConnected);
+
         IsConnected = conn.IsConnected;
-        ControllerName = conn.IsConnected ? conn.ControllerName : "Waiting for DualSense...";
+        HardwareType = conn.IsConnected && conn.HardwareType != ControllerHardwareType.None
+            ? conn.HardwareType
+            : ControllerHardwareType.DualSense;
+        SwitchColors = activeSlot?.SwitchColors;
+        AssignedPlayerSlot = conn.AssignedPlayerSlot > 0 ? conn.AssignedPlayerSlot : 1;
+
+        ControllerName = conn.IsConnected
+            ? $"Player {AssignedPlayerSlot} • {conn.ControllerName}"
+            : "Waiting for Controller...";
+        VisualizerHeading = conn.IsConnected
+            ? $"Live {conn.ControllerName} Visualizer (Player {AssignedPlayerSlot})"
+            : "Live Controller Input Visualizer";
+
         ConnectionBadge = conn.ConnectionType switch
         {
-            ConnectionType.Usb => "USB-C Wired",
+            ConnectionType.Usb => "USB Wired",
             ConnectionType.Bluetooth => "Bluetooth Wireless",
             _ => "Disconnected"
         };
@@ -138,17 +157,16 @@ public sealed partial class DashboardViewModel : ObservableObject
     private string FormatEmulationStatus()
     {
         var t = _ipc.Telemetry;
+        if (!t.Connection.IsConnected)
+            return "Off (Disconnected)";
+
         if (!t.ViGEmDriverInstalled)
             return "ViGEmBus Missing";
 
-        return t.ViGEmActiveMode switch
-        {
-            VirtualControllerMode.Xbox360 => "Xbox 360 Active",
-            VirtualControllerMode.DualShock4 => "DualShock 4 Active",
-            _ => _ipc.ActiveProfile.EmulationMode == VirtualControllerMode.Off
-                ? "Disabled"
-                : $"{_ipc.ActiveProfile.EmulationMode} (Standby)"
-        };
+        var desc = ControllerCatalog.GetDescriptor(t.ActiveEmulationTarget);
+        return t.ActiveEmulationTarget == EmulationTargetMode.Off
+            ? "Off (Native Only)"
+            : $"{desc.ShortBadge} • {desc.DisplayName}";
     }
 
     private static string FormatRgbStatus(LedMode mode, bool paused) =>

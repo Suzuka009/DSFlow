@@ -70,6 +70,7 @@ public partial class App : System.Windows.Application
 
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<LightingViewModel>();
+        services.AddSingleton<SwitchColorsViewModel>();
         services.AddSingleton<TriggersViewModel>();
         services.AddSingleton<TouchpadGyroViewModel>();
         services.AddSingleton<EmulationViewModel>();

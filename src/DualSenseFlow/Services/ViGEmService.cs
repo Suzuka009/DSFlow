@@ -9,30 +9,48 @@ using Nefarius.ViGEm.Client.Targets.Xbox360;
 namespace DualSenseFlow.Services;
 
 /// <summary>
-/// Manages virtual Xbox 360 and DualShock 4 controller emulation via ViGEmBus,
-/// including driver detection, ultra-low-latency batched report submission,
-/// and game-to-DualSense rumble feedback passthrough.
+/// Manages up to 4 independent virtual controllers via ViGEmBus (Player 1..4),
+/// supporting manufacturer-grouped EmulationTargetMode targets (PlayStation, Xbox, Nintendo Switch)
+/// with ultra-low-latency batched report submission and per-slot game rumble passthrough.
+/// Automatically detaches virtual controllers when no physical controller is connected (zero ghosts).
 /// </summary>
 public sealed class ViGEmService : IDisposable
 {
     public const string ViGEmBusDownloadUrl = "https://github.com/nefarius/ViGEmBus/releases";
+    public const int MaxPlayerSlots = 4;
+
+    private sealed class VirtualSlotTarget
+    {
+        public IXbox360Controller? Xbox360;
+        public Xbox360FeedbackReceivedEventHandler? XboxFeedbackHandler;
+        public IDualShock4Controller? Ds4;
+        public CancellationTokenSource? Ds4FeedbackCts;
+        public EmulationTargetMode DesiredTarget = EmulationTargetMode.Off;
+        public EmulationTargetMode ActiveTarget = EmulationTargetMode.Off;
+        public VirtualControllerMode ActiveWireMode = VirtualControllerMode.Off;
+        public bool PhysicalConnected;
+    }
 
     private readonly object _lock = new();
+    private readonly VirtualSlotTarget[] _slots =
+    [
+        new(), new(), new(), new()
+    ];
+
     private ViGEmClient? _client;
-    private IXbox360Controller? _xbox360;
-    private IDualShock4Controller? _ds4;
-    private CancellationTokenSource? _ds4FeedbackCts;
-    private VirtualControllerMode _desiredMode = VirtualControllerMode.Xbox360;
-    private bool _physicalConnected;
     private bool _disposed;
 
     public bool IsDriverInstalled { get; private set; }
     public string DriverStatusMessage { get; private set; } = "Checking ViGEmBus driver...";
-    public VirtualControllerMode ActiveMode { get; private set; } = VirtualControllerMode.Off;
-    public VirtualControllerMode DesiredMode => _desiredMode;
-    public bool IsVirtualControllerConnected => _xbox360 is not null || _ds4 is not null;
+
+    // Slot 1 (index 0) convenience accessors for backwards compatibility
+    public VirtualControllerMode ActiveMode => _slots[0].ActiveWireMode;
+    public EmulationTargetMode ActiveEmulationTarget => _slots[0].ActiveTarget;
+    public VirtualControllerMode DesiredMode => ControllerCatalog.ToUnderlyingViGEmMode(_slots[0].DesiredTarget);
+    public bool IsVirtualControllerConnected => _slots[0].Xbox360 is not null || _slots[0].Ds4 is not null;
 
     public event Action<byte, byte>? GameRumbleReceived;
+    public event Action<int, byte, byte>? SlotGameRumbleReceived;
     public event Action? StatusChanged;
 
     public ViGEmService()
@@ -43,9 +61,16 @@ public sealed class ViGEmService : IDisposable
     public bool RetryDriverDetection()
     {
         bool ok = TryInitializeClient();
-        if (ok && _physicalConnected && _desiredMode != VirtualControllerMode.Off)
+        if (ok)
         {
-            SetEmulationMode(_desiredMode);
+            for (int slot = 1; slot <= MaxPlayerSlots; slot++)
+            {
+                var st = _slots[slot - 1];
+                if (st.PhysicalConnected && st.DesiredTarget != EmulationTargetMode.Off)
+                {
+                    SetSlotEmulationTarget(slot, st.DesiredTarget);
+                }
+            }
         }
         StatusChanged?.Invoke();
         return ok;
@@ -72,7 +97,7 @@ public sealed class ViGEmService : IDisposable
             catch (VigemBusNotFoundException)
             {
                 IsDriverInstalled = false;
-                DriverStatusMessage = "ViGEmBus driver is not installed. Install ViGEmBus to enable Xbox 360 / DualShock 4 emulation.";
+                DriverStatusMessage = "ViGEmBus driver is not installed. Install ViGEmBus to enable virtual controller emulation.";
                 return false;
             }
             catch (Exception ex)
@@ -84,26 +109,34 @@ public sealed class ViGEmService : IDisposable
         }
     }
 
-    public void SetPhysicalControllerConnected(bool connected)
+    public void SetPhysicalControllerConnected(bool connected) =>
+        SetSlotPhysicalConnected(1, connected);
+
+    public void SetSlotPhysicalConnected(int slotNumber, bool connected)
     {
+        if (slotNumber is < 1 or > MaxPlayerSlots) return;
         bool changed = false;
+
         lock (_lock)
         {
-            if (_physicalConnected == connected)
+            var slot = _slots[slotNumber - 1];
+            if (slot.PhysicalConnected == connected)
                 return;
-            _physicalConnected = connected;
 
+            slot.PhysicalConnected = connected;
             if (connected)
             {
-                if (_desiredMode != VirtualControllerMode.Off)
+                if (slot.DesiredTarget != EmulationTargetMode.Off)
                 {
-                    ConnectVirtualTargetLocked(_desiredMode);
+                    ConnectVirtualTargetLocked(slotNumber, slot.DesiredTarget);
                     changed = true;
                 }
             }
             else
             {
-                DisconnectVirtualTargetLocked();
+                // Auto-set to Off when disconnected so zero ghost virtual controllers remain attached
+                slot.DesiredTarget = EmulationTargetMode.Off;
+                DisconnectVirtualTargetLocked(slot);
                 changed = true;
             }
         }
@@ -112,64 +145,106 @@ public sealed class ViGEmService : IDisposable
             StatusChanged?.Invoke();
     }
 
-    public void SetEmulationMode(VirtualControllerMode mode)
+    public void SetEmulationMode(VirtualControllerMode mode) =>
+        SetSlotEmulationTarget(1, ControllerCatalog.FromLegacyViGEmMode(mode));
+
+    public void SetSlotEmulationTarget(int slotNumber, EmulationTargetMode target)
     {
+        if (slotNumber is < 1 or > MaxPlayerSlots) return;
+
         lock (_lock)
         {
-            _desiredMode = mode;
+            var slot = _slots[slotNumber - 1];
+            slot.DesiredTarget = target;
 
-            if (!_physicalConnected || mode == VirtualControllerMode.Off)
+            if (!slot.PhysicalConnected || target == EmulationTargetMode.Off)
             {
-                DisconnectVirtualTargetLocked();
+                DisconnectVirtualTargetLocked(slot);
             }
             else
             {
-                ConnectVirtualTargetLocked(mode);
+                ConnectVirtualTargetLocked(slotNumber, target);
             }
         }
 
         StatusChanged?.Invoke();
     }
 
-    private void ConnectVirtualTargetLocked(VirtualControllerMode mode)
+    public VirtualControllerMode GetSlotActiveWireMode(int slotNumber)
     {
-        DisconnectVirtualTargetLocked();
+        if (slotNumber is < 1 or > MaxPlayerSlots) return VirtualControllerMode.Off;
+        lock (_lock) return _slots[slotNumber - 1].ActiveWireMode;
+    }
+
+    public EmulationTargetMode GetSlotActiveTarget(int slotNumber)
+    {
+        if (slotNumber is < 1 or > MaxPlayerSlots) return EmulationTargetMode.Off;
+        lock (_lock) return _slots[slotNumber - 1].ActiveTarget;
+    }
+
+    public bool IsSlotVirtualConnected(int slotNumber)
+    {
+        if (slotNumber is < 1 or > MaxPlayerSlots) return false;
+        lock (_lock)
+        {
+            var s = _slots[slotNumber - 1];
+            return s.Xbox360 is not null || s.Ds4 is not null;
+        }
+    }
+
+    private void ConnectVirtualTargetLocked(int slotNumber, EmulationTargetMode target)
+    {
+        var slot = _slots[slotNumber - 1];
+        DisconnectVirtualTargetLocked(slot);
+
+        var wireMode = ControllerCatalog.ToUnderlyingViGEmMode(target);
+        if (wireMode == VirtualControllerMode.Off)
+            return;
 
         if (_client is null && !TryInitializeClient())
             return;
 
         try
         {
-            if (mode == VirtualControllerMode.Xbox360)
+            if (wireMode == VirtualControllerMode.Xbox360)
             {
                 var pad = _client!.CreateXbox360Controller();
                 pad.AutoSubmitReport = false;
-                pad.FeedbackReceived += OnXboxFeedbackReceived;
+                Xbox360FeedbackReceivedEventHandler handler = (_, e) =>
+                {
+                    SlotGameRumbleReceived?.Invoke(slotNumber, e.LargeMotor, e.SmallMotor);
+                    if (slotNumber == 1)
+                        GameRumbleReceived?.Invoke(e.LargeMotor, e.SmallMotor);
+                };
+                pad.FeedbackReceived += handler;
                 pad.Connect();
-                _xbox360 = pad;
-                ActiveMode = VirtualControllerMode.Xbox360;
+                slot.Xbox360 = pad;
+                slot.XboxFeedbackHandler = handler;
+                slot.ActiveTarget = target;
+                slot.ActiveWireMode = VirtualControllerMode.Xbox360;
             }
-            else if (mode == VirtualControllerMode.DualShock4)
+            else if (wireMode == VirtualControllerMode.DualShock4)
             {
                 var pad = _client!.CreateDualShock4Controller();
                 pad.AutoSubmitReport = false;
                 pad.Connect();
-                _ds4 = pad;
-                ActiveMode = VirtualControllerMode.DualShock4;
+                slot.Ds4 = pad;
+                slot.ActiveTarget = target;
+                slot.ActiveWireMode = VirtualControllerMode.DualShock4;
 
-                _ds4FeedbackCts = new CancellationTokenSource();
-                var ct = _ds4FeedbackCts.Token;
-                _ = Task.Run(() => Ds4FeedbackLoop(pad, ct), ct);
+                slot.Ds4FeedbackCts = new CancellationTokenSource();
+                var ct = slot.Ds4FeedbackCts.Token;
+                _ = Task.Run(() => Ds4FeedbackLoop(slotNumber, pad, ct), ct);
             }
         }
         catch (Exception ex)
         {
             DriverStatusMessage = $"Virtual controller connect failed: {ex.Message}";
-            DisconnectVirtualTargetLocked();
+            DisconnectVirtualTargetLocked(slot);
         }
     }
 
-    private void Ds4FeedbackLoop(IDualShock4Controller pad, CancellationToken ct)
+    private void Ds4FeedbackLoop(int slotNumber, IDualShock4Controller pad, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -179,18 +254,26 @@ public sealed class ViGEmService : IDisposable
                 if (timedOut || report is null || report.Length < 6)
                     continue;
 
-                // DS4 USB output report 0x05: byte[1] bit 0 = rumble valid, byte[4] = small motor, byte[5] = large motor
+                byte largeMotor;
+                byte smallMotor;
                 if (report[0] == 0x05 && (report[1] & 0x01) != 0)
                 {
-                    byte smallMotor = report[4];
-                    byte largeMotor = report[5];
-                    GameRumbleReceived?.Invoke(largeMotor, smallMotor);
+                    smallMotor = report[4];
+                    largeMotor = report[5];
                 }
                 else if (report.Length >= 5 && report[0] != 0x05)
                 {
-                    // Fallback stripped buffer format
-                    GameRumbleReceived?.Invoke(report[4], report[3]);
+                    largeMotor = report[4];
+                    smallMotor = report[3];
                 }
+                else
+                {
+                    continue;
+                }
+
+                SlotGameRumbleReceived?.Invoke(slotNumber, largeMotor, smallMotor);
+                if (slotNumber == 1)
+                    GameRumbleReceived?.Invoke(largeMotor, smallMotor);
             }
             catch (OperationCanceledException)
             {
@@ -198,64 +281,57 @@ public sealed class ViGEmService : IDisposable
             }
             catch
             {
-                // Older ViGEmBus driver versions may not support raw output await; stop loop gracefully
                 break;
             }
         }
     }
 
-    private void DisconnectVirtualTargetLocked()
+    private static void DisconnectVirtualTargetLocked(VirtualSlotTarget slot)
     {
-        if (_ds4FeedbackCts is not null)
+        if (slot.Ds4FeedbackCts is not null)
         {
-            try { _ds4FeedbackCts.Cancel(); } catch { /* ignore */ }
-            try { _ds4FeedbackCts.Dispose(); } catch { /* ignore */ }
-            _ds4FeedbackCts = null;
+            try { slot.Ds4FeedbackCts.Cancel(); } catch { /* ignore */ }
+            try { slot.Ds4FeedbackCts.Dispose(); } catch { /* ignore */ }
+            slot.Ds4FeedbackCts = null;
         }
 
-        if (_xbox360 is not null)
+        if (slot.Xbox360 is not null)
         {
             try
             {
-                _xbox360.FeedbackReceived -= OnXboxFeedbackReceived;
-                _xbox360.Disconnect();
+                if (slot.XboxFeedbackHandler is not null)
+                    slot.Xbox360.FeedbackReceived -= slot.XboxFeedbackHandler;
+                slot.Xbox360.Disconnect();
             }
             catch { /* ignore */ }
-            _xbox360 = null;
+            slot.XboxFeedbackHandler = null;
+            slot.Xbox360 = null;
         }
 
-        if (_ds4 is not null)
+        if (slot.Ds4 is not null)
         {
-            try
-            {
-                _ds4.Disconnect();
-            }
-            catch { /* ignore */ }
-            _ds4 = null;
+            try { slot.Ds4.Disconnect(); } catch { /* ignore */ }
+            slot.Ds4 = null;
         }
 
-        ActiveMode = VirtualControllerMode.Off;
+        slot.ActiveTarget = EmulationTargetMode.Off;
+        slot.ActiveWireMode = VirtualControllerMode.Off;
     }
 
-    private void OnXboxFeedbackReceived(object sender, Xbox360FeedbackReceivedEventArgs e)
-    {
-        GameRumbleReceived?.Invoke(e.LargeMotor, e.SmallMotor);
-    }
-
-    /// <summary>
-    /// Feeds a DualSense input frame into the active virtual controller (Xbox 360 or DS4),
-    /// applying configured stick deadzones and optional additive gyro right-stick deflection.
-    /// </summary>
     public void SubmitInput(
         in DualSenseInputState input,
         StickDeadzoneSettings sticks,
         double gyroRightStickX,
         double gyroRightStickY,
-        bool suppressTouchpadButton)
+        bool suppressTouchpadButton,
+        int slotNumber = 1)
     {
+        if (slotNumber is < 1 or > MaxPlayerSlots) return;
+
         lock (_lock)
         {
-            if (_xbox360 is null && _ds4 is null)
+            var slot = _slots[slotNumber - 1];
+            if (slot.Xbox360 is null && slot.Ds4 is null)
                 return;
 
             var (lx, ly) = StickMath.ApplyRadialDeadzone(
@@ -266,13 +342,15 @@ public sealed class ViGEmService : IDisposable
             rx = Math.Clamp(rx + gyroRightStickX, -1.0, 1.0);
             ry = Math.Clamp(ry + gyroRightStickY, -1.0, 1.0);
 
-            if (_xbox360 is not null)
+            bool nintendoSwap = ControllerCatalog.IsNintendoSwapFaceLayout(slot.ActiveTarget);
+
+            if (slot.Xbox360 is not null)
             {
-                SubmitXbox360(_xbox360, input, lx, ly, rx, ry);
+                SubmitXbox360(slot.Xbox360, input, lx, ly, rx, ry, nintendoSwap);
             }
-            else if (_ds4 is not null)
+            else if (slot.Ds4 is not null)
             {
-                SubmitDualShock4(_ds4, input, lx, ly, rx, ry, suppressTouchpadButton);
+                SubmitDualShock4(slot.Ds4, input, lx, ly, rx, ry, suppressTouchpadButton);
             }
         }
     }
@@ -283,13 +361,24 @@ public sealed class ViGEmService : IDisposable
         double lx,
         double ly,
         double rx,
-        double ry)
+        double ry,
+        bool nintendoSwap)
     {
-        // PlayStation -> Xbox face button standard mapping
-        pad.SetButtonState(Xbox360Button.A, input.Cross);
-        pad.SetButtonState(Xbox360Button.B, input.Circle);
-        pad.SetButtonState(Xbox360Button.X, input.Square);
-        pad.SetButtonState(Xbox360Button.Y, input.Triangle);
+        if (nintendoSwap)
+        {
+            // Nintendo A/B and X/Y positional layout
+            pad.SetButtonState(Xbox360Button.B, input.Cross);
+            pad.SetButtonState(Xbox360Button.A, input.Circle);
+            pad.SetButtonState(Xbox360Button.Y, input.Square);
+            pad.SetButtonState(Xbox360Button.X, input.Triangle);
+        }
+        else
+        {
+            pad.SetButtonState(Xbox360Button.A, input.Cross);
+            pad.SetButtonState(Xbox360Button.B, input.Circle);
+            pad.SetButtonState(Xbox360Button.X, input.Square);
+            pad.SetButtonState(Xbox360Button.Y, input.Triangle);
+        }
 
         pad.SetButtonState(Xbox360Button.LeftShoulder, input.L1);
         pad.SetButtonState(Xbox360Button.RightShoulder, input.R1);
@@ -307,7 +396,6 @@ public sealed class ViGEmService : IDisposable
         pad.SetSliderValue(Xbox360Slider.LeftTrigger, input.L2Trigger);
         pad.SetSliderValue(Xbox360Slider.RightTrigger, input.R2Trigger);
 
-        // Xbox 360 Y-axis is inverted (+32767 = Up, -32768 = Down)
         pad.SetAxisValue(Xbox360Axis.LeftThumbX, StickMath.ToXboxAxis(lx));
         pad.SetAxisValue(Xbox360Axis.LeftThumbY, StickMath.ToXboxAxis(ly, invert: true));
         pad.SetAxisValue(Xbox360Axis.RightThumbX, StickMath.ToXboxAxis(rx));
@@ -374,7 +462,10 @@ public sealed class ViGEmService : IDisposable
 
         lock (_lock)
         {
-            DisconnectVirtualTargetLocked();
+            foreach (var slot in _slots)
+            {
+                DisconnectVirtualTargetLocked(slot);
+            }
             try { _client?.Dispose(); } catch { /* ignore */ }
             _client = null;
         }

@@ -2,18 +2,18 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.3.1, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.4.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
 
-## What's New in v1.3.1
+## What's New in v1.4.0
 
-- **Ultra-Low-RAM Dual-Mode Architecture (~4–8 MB Background RAM)**:
-  - **Zero-WPF Background Daemon**: `DSFlow.exe` starts into a pure native Win32 daemon (`Shell_NotifyIconW` tray icon + Named Pipe IPC `DSFlow_IPC`) without ever loading WPF, DirectX, or WinForms into memory.
-  - **Disposable On-Demand WPF UI (`--ui`)**: Opening DSFlow spawns the minimalist WPF interface connected to the daemon; closing or minimizing to tray immediately exits the UI process so 100% of WPF/DirectX memory drops to **0 MB**.
-  - **Aggressive Background Memory Floor**: Pre-allocated zero-allocation HID/RGB loops, Workstation GC, and post-init compacting GC + `EmptyWorkingSet` trimming.
-- **Exact-Path GitHub Auto-Updater (Delete Old & Replace In-Place, Zero Leftovers)**:
-  - Checks `Suzuka009/DSFlow` Releases asynchronously 15 seconds after startup using a transient `HttpClient` (0 bytes idle RAM).
-  - Downloads and PE-verifies `DSFlow.exe` in `%TEMP%\DSFlow_Update\`, runs a hidden UTF-8 PowerShell helper (`apply_update.ps1`) safe for spaces & Unicode/Arabic paths, permanently deletes the old `.exe` (no `.old`/`.bak` files), moves the new binary directly into the exact original path, relaunches, and deletes `%TEMP%\DSFlow_Update\` completely.
-- **Eye-Comfort Themes & Subtle Accents**: Instant, restart-free dynamic theme switching across **Stealth OLED** (default), **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light** plus 4 refined accents.
+- **Multi-Controller Architecture & 4-Player Local Co-Op**:
+  - Supports **PlayStation** (PS5 DualSense / Edge, PS4 DS4, PS3, PS2, PS1), **Xbox** (Series X|S, One, 360, Original), and **Nintendo Switch** (Pro Controller & Joy-Con L/R/Dual) with manufacturer-grouped Emulation dropdowns, dynamic 1:1 vector visualizers, context-aware sidebar tabs, automatic `Off` on disconnect (zero ghost controllers), and connection-order **Player 1–4** slot assignment.
+- **Nintendo Switch SPI Flash Color Customization**: Reads & backs up factory Joy-Con / Pro Controller colors (`0x6050`) automatically on connect, edits Body/Buttons/Grips, flashes directly to SPI Flash, and restores factory colors in one click.
+- **On-Demand Controller Packs & Smart Driver Manager**: Lightweight downloadable packs in `%LocalAppData%\DSFlow\Packs\` plus one-click silent installer & updater for `ViGEmBus`, `HidHide`, and `BthPS3`.
+- **UI/UX, Diagnostics & Fullscreen Overlay**:
+  - Modern tactile global Sliders, redesigned ComboBoxes, globally hidden scrollbars, floating Cloud ToolTips, inline click-to-edit slider readouts, Custom HEX Accent Color Picker, and drag-and-drop customizable Quick Color Swatches with Screen Eyedropper.
+  - **Live Analog Stick & Drift Tester** with 360° Circularity Test and Auto-Set Deadzone, **High-DPI Dynamic Battery % System Tray Icon**, and click-through **Fullscreen Battery Overlay Toasts**.
+- **Ultra-Low-RAM Zero-WPF Daemon & Exact-Path Auto-Updater**: Runs at ~4–8 MB in the background, drops WPF/DirectX RAM to **0 MB** on close/minimize, and updates `DSFlow.exe` cleanly in its exact original path.
 
 ## Core Features
 

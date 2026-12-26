@@ -77,6 +77,8 @@ public sealed class ProfileStorageService
                 var parsed = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (parsed is not null)
                 {
+                    if (parsed.CustomColorSwatches is null || parsed.CustomColorSwatches.Count == 0)
+                        parsed.CustomColorSwatches = ColorSwatchItem.CreateDefaults();
                     Settings = parsed;
                     return;
                 }
@@ -103,6 +105,11 @@ public sealed class ProfileStorageService
                 var profile = JsonSerializer.Deserialize<ControllerProfile>(json, JsonOptions);
                 if (profile is not null && !string.IsNullOrWhiteSpace(profile.Id))
                 {
+                    // Migrate legacy pre-v1.4.0 profiles that only saved emulationMode
+                    if (!json.Contains("\"emulationTarget\"", StringComparison.OrdinalIgnoreCase))
+                    {
+                        profile.EmulationTarget = ControllerCatalog.FromLegacyViGEmMode(profile.EmulationMode);
+                    }
                     _profiles.Add(profile);
                 }
             }

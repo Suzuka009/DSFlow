@@ -137,6 +137,7 @@ public sealed class ControllerProfile
     public HapticsSettings Haptics { get; set; } = new();
     public StickDeadzoneSettings Sticks { get; set; } = new();
     public VirtualControllerMode EmulationMode { get; set; } = VirtualControllerMode.Xbox360;
+    public EmulationTargetMode EmulationTarget { get; set; } = EmulationTargetMode.Xbox360;
     public TouchpadSettings Touchpad { get; set; } = new();
     public GyroSettings Gyro { get; set; } = new();
 
@@ -152,6 +153,7 @@ public sealed class ControllerProfile
         Haptics = Haptics.Clone(),
         Sticks = Sticks.Clone(),
         EmulationMode = EmulationMode,
+        EmulationTarget = EmulationTarget,
         Touchpad = Touchpad.Clone(),
         Gyro = Gyro.Clone()
     };

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using DualSenseFlow.Core.Hid;
 using DualSenseFlow.Core.Models;
 using Wpf.Ui.Appearance;
 using MediaColor = System.Windows.Media.Color;
@@ -22,7 +23,8 @@ public sealed record AccentDescriptor(
 
 /// <summary>
 /// Manages instant, restart-free dynamic WPF ResourceDictionary switching across
-/// 4 curated eye-comfort themes and 4 tasteful subtle accent presets.
+/// 4 curated eye-comfort themes, 4 subtle accent presets, and a fully customizable HEX accent
+/// with dynamically computed hover, pressed, subtle, glow, and contrast-aware foreground shades.
 /// </summary>
 public sealed class ThemeService
 {
@@ -49,6 +51,7 @@ public sealed class ThemeService
 
     public AppThemeId CurrentTheme { get; private set; } = AppThemeId.StealthOled;
     public AppAccentId CurrentAccent { get; private set; } = AppAccentId.MonochromeSilver;
+    public string CustomAccentHex { get; private set; } = "#7AA8E8";
     public bool IsLightTheme => CurrentTheme == AppThemeId.PorcelainLight;
 
     public event Action<AppThemeId, AppAccentId>? AppearanceChanged;
@@ -60,17 +63,32 @@ public sealed class ThemeService
 
     public void InitializeFromSettings()
     {
-        Apply(_ipc.Settings.Theme, _ipc.Settings.Accent, persist: false);
+        CustomAccentHex = string.IsNullOrWhiteSpace(_ipc.Settings.CustomAccentHex)
+            ? "#7AA8E8"
+            : _ipc.Settings.CustomAccentHex;
+        Apply(_ipc.Settings.Theme, _ipc.Settings.Accent, CustomAccentHex, persist: false);
     }
 
-    public void SetTheme(AppThemeId theme) => Apply(theme, CurrentAccent, persist: true);
+    public void SetTheme(AppThemeId theme) => Apply(theme, CurrentAccent, CustomAccentHex, persist: true);
 
-    public void SetAccent(AppAccentId accent) => Apply(CurrentTheme, accent, persist: true);
+    public void SetAccent(AppAccentId accent) => Apply(CurrentTheme, accent, CustomAccentHex, persist: true);
 
-    public void Apply(AppThemeId theme, AppAccentId accent, bool persist = true)
+    public void SetCustomAccent(string hex)
+    {
+        if (!SwitchSpiColorProtocol.TryParseHexRgb(hex, out byte r, out byte g, out byte b))
+            return;
+
+        string normalized = SwitchSpiColorProtocol.FormatHex(r, g, b);
+        CustomAccentHex = normalized;
+        Apply(CurrentTheme, AppAccentId.Custom, normalized, persist: true);
+    }
+
+    public void Apply(AppThemeId theme, AppAccentId accent, string? customHex = null, bool persist = true)
     {
         CurrentTheme = theme;
         CurrentAccent = accent;
+        if (!string.IsNullOrWhiteSpace(customHex))
+            CustomAccentHex = customHex;
 
         bool isLight = theme == AppThemeId.PorcelainLight;
         var app = System.Windows.Application.Current;
@@ -111,11 +129,14 @@ public sealed class ThemeService
             merged.Add(newDict);
             _activeThemeDictionary = newDict;
 
-            var (accentColor, hoverColor, subtleColor, fgOnAccent) = ResolveAccentPalette(accent, isLight);
+            var (accentColor, hoverColor, pressedColor, subtleColor, glowColor, fgOnAccent) =
+                ResolveAccentPalette(accent, CustomAccentHex, isLight);
 
             app.Resources["AccentColor"] = accentColor;
+            app.Resources["AccentGlowColor"] = glowColor;
             app.Resources["AccentBrush"] = Freeze(new SolidColorBrush(accentColor));
             app.Resources["AccentHoverBrush"] = Freeze(new SolidColorBrush(hoverColor));
+            app.Resources["AccentPressedBrush"] = Freeze(new SolidColorBrush(pressedColor));
             app.Resources["AccentSubtleBrush"] = Freeze(new SolidColorBrush(subtleColor));
             app.Resources["AccentForegroundBrush"] = Freeze(new SolidColorBrush(fgOnAccent));
 
@@ -130,65 +151,65 @@ public sealed class ThemeService
         {
             _ipc.Settings.Theme = theme;
             _ipc.Settings.Accent = accent;
+            _ipc.Settings.CustomAccentHex = CustomAccentHex;
             _ipc.PushAppSettings();
         }
 
         AppearanceChanged?.Invoke(theme, accent);
     }
 
-    private static (MediaColor Accent, MediaColor Hover, MediaColor Subtle, MediaColor ForegroundOnAccent) ResolveAccentPalette(
-        AppAccentId accent,
-        bool isLight)
+    public static (MediaColor Accent, MediaColor Hover, MediaColor Pressed, MediaColor Subtle, MediaColor Glow, MediaColor ForegroundOnAccent)
+        ComputeDynamicShades(byte r, byte g, byte b, bool isLight)
     {
+        var accent = MediaColor.FromRgb(r, g, b);
+        var hover = isLight ? AdjustBrightness(r, g, b, -0.12) : AdjustBrightness(r, g, b, +0.12);
+        var pressed = isLight ? AdjustBrightness(r, g, b, -0.22) : AdjustBrightness(r, g, b, -0.14);
+        var subtle = MediaColor.FromArgb(isLight ? (byte)28 : (byte)34, r, g, b);
+        var glow = MediaColor.FromArgb(140, r, g, b);
+
+        // WCAG relative luminance check for crisp foreground legibility
+        double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+        var fg = luminance > 0.58
+            ? MediaColor.FromRgb(14, 16, 21)
+            : MediaColor.FromRgb(248, 249, 252);
+
+        return (accent, hover, pressed, subtle, glow, fg);
+    }
+
+    private static MediaColor AdjustBrightness(byte r, byte g, byte b, double delta)
+    {
+        byte Adj(byte c) => delta >= 0
+            ? (byte)Math.Clamp((int)Math.Round(c + (255 - c) * delta), 0, 255)
+            : (byte)Math.Clamp((int)Math.Round(c * (1.0 + delta)), 0, 255);
+        return MediaColor.FromRgb(Adj(r), Adj(g), Adj(b));
+    }
+
+    private static (MediaColor Accent, MediaColor Hover, MediaColor Pressed, MediaColor Subtle, MediaColor Glow, MediaColor ForegroundOnAccent)
+        ResolveAccentPalette(AppAccentId accent, string customHex, bool isLight)
+    {
+        if (accent == AppAccentId.Custom &&
+            SwitchSpiColorProtocol.TryParseHexRgb(customHex, out byte cr, out byte cg, out byte cb))
+        {
+            return ComputeDynamicShades(cr, cg, cb, isLight);
+        }
+
         if (isLight)
         {
             return accent switch
             {
-                AppAccentId.IceBlue => (
-                    MediaColor.FromRgb(47, 107, 184),
-                    MediaColor.FromRgb(37, 89, 158),
-                    MediaColor.FromArgb(26, 47, 107, 184),
-                    MediaColor.FromRgb(250, 250, 250)),
-                AppAccentId.MutedEmerald => (
-                    MediaColor.FromRgb(34, 130, 86),
-                    MediaColor.FromRgb(26, 109, 71),
-                    MediaColor.FromArgb(26, 34, 130, 86),
-                    MediaColor.FromRgb(250, 250, 250)),
-                AppAccentId.WarmAmber => (
-                    MediaColor.FromRgb(178, 110, 30),
-                    MediaColor.FromRgb(152, 92, 22),
-                    MediaColor.FromArgb(28, 178, 110, 30),
-                    MediaColor.FromRgb(250, 250, 250)),
-                _ => ( // Monochrome Silver adapts to refined dark graphite ink on Porcelain Light
-                    MediaColor.FromRgb(42, 46, 56),
-                    MediaColor.FromRgb(28, 31, 38),
-                    MediaColor.FromArgb(20, 42, 46, 56),
-                    MediaColor.FromRgb(248, 247, 244))
+                AppAccentId.IceBlue => ComputeDynamicShades(47, 107, 184, true),
+                AppAccentId.MutedEmerald => ComputeDynamicShades(34, 130, 86, true),
+                AppAccentId.WarmAmber => ComputeDynamicShades(178, 110, 30, true),
+                _ => ComputeDynamicShades(42, 46, 56, true)
             };
         }
 
         return accent switch
         {
-            AppAccentId.IceBlue => (
-                MediaColor.FromRgb(122, 168, 232),
-                MediaColor.FromRgb(145, 184, 240),
-                MediaColor.FromArgb(32, 122, 168, 232),
-                MediaColor.FromRgb(12, 16, 24)),
-            AppAccentId.MutedEmerald => (
-                MediaColor.FromRgb(92, 196, 145),
-                MediaColor.FromRgb(116, 210, 164),
-                MediaColor.FromArgb(30, 92, 196, 145),
-                MediaColor.FromRgb(11, 20, 16)),
-            AppAccentId.WarmAmber => (
-                MediaColor.FromRgb(224, 164, 88),
-                MediaColor.FromRgb(236, 182, 112),
-                MediaColor.FromArgb(32, 224, 164, 88),
-                MediaColor.FromRgb(22, 16, 10)),
-            _ => ( // Default Monochrome Silver / Soft White
-                MediaColor.FromRgb(220, 225, 234),
-                MediaColor.FromRgb(238, 241, 246),
-                MediaColor.FromArgb(26, 220, 225, 234),
-                MediaColor.FromRgb(14, 16, 21))
+            AppAccentId.IceBlue => ComputeDynamicShades(122, 168, 232, false),
+            AppAccentId.MutedEmerald => ComputeDynamicShades(92, 196, 145, false),
+            AppAccentId.WarmAmber => ComputeDynamicShades(224, 164, 88, false),
+            _ => ComputeDynamicShades(220, 225, 234, false)
         };
     }
 

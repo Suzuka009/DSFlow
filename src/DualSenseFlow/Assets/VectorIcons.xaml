@@ -72,4 +72,13 @@
     <Geometry x:Key="IconCaptionRestore">M 2.5,2.5 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 7.5,7.5 M 0.5,2.5 L 7.5,2.5 L 7.5,9.5 L 0.5,9.5 Z</Geometry>
     <Geometry x:Key="IconCaptionClose">M 0.7,0.7 L 9.3,9.3 M 9.3,0.7 L 0.7,9.3</Geometry>
     <Geometry x:Key="IconCheckmark">M 2.5,7.5 L 6,11 L 13.5,3.5</Geometry>
+    <Geometry x:Key="IconChevronDown">M 3,6 L 8,11 L 13,6</Geometry>
+
+    <!-- Nintendo Switch Joy-Con Pair (24x24) -->
+    <Geometry x:Key="IconSwitch">
+        M 4,6.5 A 3,3 0 0 1 7,3.5 L 10.5,3.5 L 10.5,20.5 L 7,20.5 A 3,3 0 0 1 4,17.5 Z
+        M 13.5,3.5 L 17,3.5 A 3,3 0 0 1 20,6.5 L 20,17.5 A 3,3 0 0 1 17,20.5 L 13.5,20.5 Z
+        M 7.2,8.2 A 1.1,1.1 0 1 1 7.19,8.2 Z
+        M 16.8,14.2 A 1.1,1.1 0 1 1 16.79,14.2 Z
+    </Geometry>
 </ResourceDictionary>

@@ -1,5 +1,8 @@
+using System.Collections.ObjectModel;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DualSenseFlow.Controls;
 using DualSenseFlow.Core.Hid;
 using DualSenseFlow.Core.Lighting;
 using DualSenseFlow.Core.Models;
@@ -16,6 +19,8 @@ public sealed partial class LightingViewModel : ObservableObject
     public IReadOnlyList<PlayerLedPreset> AvailablePlayerLedPresets { get; } = Enum.GetValues<PlayerLedPreset>();
     public IReadOnlyList<LedBrightnessLevel> AvailableLedBrightnessLevels { get; } = Enum.GetValues<LedBrightnessLevel>();
     public IReadOnlyList<MuteLedMode> AvailableMuteLedModes { get; } = Enum.GetValues<MuteLedMode>();
+
+    public ObservableCollection<ColorSwatchItem> CustomSwatches { get; } = [];
 
     [ObservableProperty] private LedMode _selectedLedMode = LedMode.RainbowCycle;
     [ObservableProperty] private double _cycleSpeed = 0.18;
@@ -45,7 +50,6 @@ public sealed partial class LightingViewModel : ObservableObject
     public bool ShowSpeedControl => SelectedLedMode is LedMode.RainbowCycle or LedMode.Breathing;
     public bool ShowSaturationControl => SelectedLedMode == LedMode.RainbowCycle;
     public bool ShowStaticColorPicker => SelectedLedMode is LedMode.Static or LedMode.Breathing;
-    public bool ShowCustomPlayerLedToggles => SelectedPlayerLedPreset == PlayerLedPreset.Custom;
 
     public LightingViewModel(IpcClientService ipc)
     {
@@ -74,6 +78,7 @@ public sealed partial class LightingViewModel : ObservableObject
             PlayerLedsInstant = l.PlayerLedsInstant;
             SelectedMuteLedMode = l.MuteLedMode;
 
+            ReloadSwatchesFromSettings();
             RefreshLivePreview();
             NotifyVisibilityHelpers();
         }
@@ -81,6 +86,34 @@ public sealed partial class LightingViewModel : ObservableObject
         {
             _isLoading = false;
         }
+    }
+
+    private void ReloadSwatchesFromSettings()
+    {
+        CustomSwatches.Clear();
+        var list = _ipc.Settings.CustomColorSwatches is { Count: > 0 }
+            ? _ipc.Settings.CustomColorSwatches
+            : ColorSwatchItem.CreateDefaults();
+
+        foreach (var item in list)
+            CustomSwatches.Add(item.Clone());
+    }
+
+    private void PersistSwatches()
+    {
+        _ipc.Settings.CustomColorSwatches = CustomSwatches.Select(s => s.Clone()).ToList();
+        _ipc.PushAppSettings();
+    }
+
+    public void ReorderSwatch(ColorSwatchItem source, ColorSwatchItem target)
+    {
+        int oldIndex = CustomSwatches.IndexOf(source);
+        int newIndex = CustomSwatches.IndexOf(target);
+        if (oldIndex < 0 || newIndex < 0 || oldIndex == newIndex)
+            return;
+
+        CustomSwatches.Move(oldIndex, newIndex);
+        PersistSwatches();
     }
 
     public void RefreshLivePreview()
@@ -96,7 +129,6 @@ public sealed partial class LightingViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowSpeedControl));
         OnPropertyChanged(nameof(ShowSaturationControl));
         OnPropertyChanged(nameof(ShowStaticColorPicker));
-        OnPropertyChanged(nameof(ShowCustomPlayerLedToggles));
     }
 
     private void PushLightingToDaemon()
@@ -150,7 +182,6 @@ public sealed partial class LightingViewModel : ObservableObject
 
     partial void OnSelectedPlayerLedPresetChanged(PlayerLedPreset value)
     {
-        NotifyVisibilityHelpers();
         if (!_isLoading && value != PlayerLedPreset.Custom)
         {
             _isLoading = true;
@@ -175,7 +206,6 @@ public sealed partial class LightingViewModel : ObservableObject
             _isLoading = true;
             SelectedPlayerLedPreset = PlayerLedPreset.Custom;
             _isLoading = false;
-            NotifyVisibilityHelpers();
         }
         PushLightingToDaemon();
     }
@@ -205,6 +235,12 @@ public sealed partial class LightingViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void SelectPlayerLedPreset(PlayerLedPreset preset)
+    {
+        SelectedPlayerLedPreset = preset;
+    }
+
+    [RelayCommand]
     private void TogglePauseRgb()
     {
         IsRgbPaused = _ipc.ToggleRgbPause();
@@ -213,27 +249,98 @@ public sealed partial class LightingViewModel : ObservableObject
     [RelayCommand]
     private void ApplyColorSwatch(string hex)
     {
-        if (string.IsNullOrWhiteSpace(hex)) return;
-        string clean = hex.TrimStart('#');
-        if (clean.Length != 6) return;
+        if (!SwitchSpiColorProtocol.TryParseHexRgb(hex, out byte r, out byte g, out byte b))
+            return;
 
-        if (byte.TryParse(clean[0..2], System.Globalization.NumberStyles.HexNumber, null, out byte r) &&
-            byte.TryParse(clean[2..4], System.Globalization.NumberStyles.HexNumber, null, out byte g) &&
-            byte.TryParse(clean[4..6], System.Globalization.NumberStyles.HexNumber, null, out byte b))
+        _isLoading = true;
+        StaticRed = r;
+        StaticGreen = g;
+        StaticBlue = b;
+        StaticHexColor = SwitchSpiColorProtocol.FormatHex(r, g, b);
+        if (SelectedLedMode is not (LedMode.Static or LedMode.Breathing))
         {
-            _isLoading = true;
-            StaticRed = r;
-            StaticGreen = g;
-            StaticBlue = b;
-            StaticHexColor = $"#{clean.ToUpperInvariant()}";
-            if (SelectedLedMode is not (LedMode.Static or LedMode.Breathing))
-            {
-                SelectedLedMode = LedMode.Static;
-            }
-            _isLoading = false;
-            NotifyVisibilityHelpers();
-            PushLightingToDaemon();
+            SelectedLedMode = LedMode.Static;
         }
+        _isLoading = false;
+        NotifyVisibilityHelpers();
+        PushLightingToDaemon();
+    }
+
+    [RelayCommand]
+    private void OpenMainColorPicker()
+    {
+        var dlg = new ColorPickerDialog(StaticHexColor, "Pick Lightbar Color")
+        {
+            Owner = Application.Current?.MainWindow
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            ApplyColorSwatch(dlg.SelectedHex);
+        }
+    }
+
+    [RelayCommand]
+    private void AddCustomSwatch()
+    {
+        var dlg = new ColorPickerDialog(StaticHexColor, "Add Custom Color Swatch", showNameInput: true, initialName: "My Color")
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dlg.ShowDialog() == true)
+        {
+            CustomSwatches.Add(new ColorSwatchItem
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = dlg.SwatchName,
+                Hex = dlg.SelectedHex
+            });
+            PersistSwatches();
+            ApplyColorSwatch(dlg.SelectedHex);
+        }
+    }
+
+    [RelayCommand]
+    private void EditSwatch(ColorSwatchItem? swatch)
+    {
+        if (swatch is null) return;
+        var dlg = new ColorPickerDialog(swatch.Hex, "Edit Color Swatch", showNameInput: true, initialName: swatch.Name)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dlg.ShowDialog() == true)
+        {
+            int idx = CustomSwatches.IndexOf(swatch);
+            if (idx >= 0)
+            {
+                CustomSwatches[idx] = new ColorSwatchItem
+                {
+                    Id = swatch.Id,
+                    Name = dlg.SwatchName,
+                    Hex = dlg.SelectedHex
+                };
+                PersistSwatches();
+                ApplyColorSwatch(dlg.SelectedHex);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void DeleteSwatch(ColorSwatchItem? swatch)
+    {
+        if (swatch is null || CustomSwatches.Count <= 1) return;
+        CustomSwatches.Remove(swatch);
+        PersistSwatches();
+    }
+
+    [RelayCommand]
+    private void ResetSwatchesToDefaults()
+    {
+        CustomSwatches.Clear();
+        foreach (var item in ColorSwatchItem.CreateDefaults())
+            CustomSwatches.Add(item);
+        PersistSwatches();
     }
 
     [RelayCommand]

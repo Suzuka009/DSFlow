@@ -325,6 +325,75 @@ public sealed class IpcClientService : IDisposable
     public void TriggerDownloadAndInstallUpdate(bool relaunchWithUi = true) =>
         SendCommand("DownloadAndInstallUpdate", relaunchWithUi);
 
+    public void SelectPlayerSlot(int slotNumber)
+    {
+        var resp = SendCommand("SelectPlayerSlot", slotNumber);
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var snap = JsonSerializer.Deserialize<TelemetrySnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (snap is not null) Telemetry = snap;
+        }
+    }
+
+    public void SetSlotEmulationTarget(int slotNumber, EmulationTargetMode target)
+    {
+        var resp = SendCommand("SetSlotEmulationTarget", new IpcServerService.SlotEmulationPayload(slotNumber, target));
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var full = JsonSerializer.Deserialize<FullDaemonSnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (full is not null) ApplyFullSnapshot(full);
+        }
+    }
+
+    public (bool Ok, string Message) ApplySwitchColors(int slotNumber, SwitchControllerColors colors)
+    {
+        var resp = SendCommand("ApplySwitchColors", new IpcServerService.SwitchColorPayload(slotNumber, colors));
+        if (resp is null) return (false, "IPC unavailable.");
+        if (resp.Ok)
+        {
+            string msg = string.IsNullOrEmpty(resp.PayloadJson)
+                ? "Applied colors to SPI Flash."
+                : JsonSerializer.Deserialize<string>(resp.PayloadJson, IpcConstants.JsonOptions) ?? "Applied colors.";
+            return (true, msg);
+        }
+        return (false, resp.Error ?? "Failed to apply colors.");
+    }
+
+    public (bool Ok, SwitchControllerColors Colors, string Message) ResetSwitchColors(int slotNumber)
+    {
+        var resp = SendCommand("ResetSwitchColors", slotNumber);
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var result = JsonSerializer.Deserialize<IpcServerService.SwitchColorResetResult>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (result is not null)
+                return (result.Ok, result.Colors, result.Message);
+        }
+        return (false, SwitchControllerColors.DefaultProController, resp?.Error ?? "Failed to reset Switch colors.");
+    }
+
+    public void DownloadPack(string packId) => SendCommand("DownloadPack", packId);
+    public void DeletePack(string packId) => SendCommand("DeletePack", packId);
+    public void DismissPackPrompt(string packId) => SendCommand("DismissPackPrompt", packId);
+
+    public Task<List<DualSenseFlow.Core.Drivers.DriverStatusDto>> CheckDriverUpdatesAsync() => Task.Run(() =>
+    {
+        var resp = SendCommand("CheckDriverUpdates");
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var list = JsonSerializer.Deserialize<List<DualSenseFlow.Core.Drivers.DriverStatusDto>>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (list is not null)
+            {
+                Telemetry = Telemetry with { Drivers = list };
+                return list;
+            }
+        }
+        return Telemetry.Drivers ?? [];
+    });
+
+    public void InstallDriver(string driverId) => SendCommand("InstallDriver", driverId);
+    public void PreviewOverlayToast() => SendCommand("PreviewOverlayToast");
+    public void ShutdownDaemon() => SendCommand("ShutdownDaemon");
+
     private void CleanupPipeLocked()
     {
         try { _writer?.Dispose(); } catch { /* ignore */ }

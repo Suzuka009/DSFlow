@@ -59,6 +59,8 @@ public partial class MainWindow : FluentWindow
 
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
+        if (!_ipc.Settings.CloseToTray)
+            _ipc.ShutdownDaemon();
         DisposeUiImmediately();
     }
 
@@ -105,6 +107,8 @@ public partial class MainWindow : FluentWindow
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
+        if (!_ipc.Settings.CloseToTray)
+            _ipc.ShutdownDaemon();
         DisposeUiImmediately();
     }
 

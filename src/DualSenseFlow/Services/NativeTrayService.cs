@@ -177,7 +177,11 @@ public sealed class NativeTrayService : IDisposable
 
     private WndProcDelegate? _wndProcDelegate;
     private nint _hWnd;
-    private nint _hIcon;
+    private nint _defaultIcon;
+    private nint _dynamicBatteryIcon;
+    private int _renderedBatteryPercent = -1;
+    private bool _renderedCharging;
+    private bool _renderedConnected;
     private uint _taskbarCreatedMsg;
     private bool _iconAdded;
     private volatile bool _disposed;
@@ -217,17 +221,18 @@ public sealed class NativeTrayService : IDisposable
 
         // Top-level invisible window (supports TaskbarCreated broadcasts + popup menus)
         _hWnd = CreateWindowExW(0, className, "DSFlow", 0, 0, 0, 0, 0, nint.Zero, nint.Zero, hInstance, nint.Zero);
-        _hIcon = LoadEmbeddedExeIcon();
+        _defaultIcon = LoadEmbeddedExeIcon();
 
         AddTrayIcon();
 
         _coordinator.ConnectionStateChanged += OnStateChanged;
         _coordinator.BatteryUpdated += OnBatteryUpdated;
         _coordinator.LowBatteryAlertTriggered += OnLowBatteryAlert;
+        _coordinator.FullBatteryAlertTriggered += OnFullBatteryAlert;
         _coordinator.RgbAnimation.PausedStateChanged += OnRgbPausedChanged;
         _updater.UpdateAvailableDetected += OnUpdateAvailableDetected;
 
-        UpdateTooltip();
+        RefreshTrayIconAndTooltip();
 
         while (GetMessageW(out Msg msg, nint.Zero, 0, 0) > 0)
         {
@@ -262,16 +267,30 @@ public sealed class NativeTrayService : IDisposable
         }
     }
 
-    private void OnStateChanged(ControllerConnectionInfo _) => UpdateTooltip();
-    private void OnBatteryUpdated(int _, BatteryChargingState __) => UpdateTooltip();
-    private void OnRgbPausedChanged(bool _) => UpdateTooltip();
+    private void OnStateChanged(ControllerConnectionInfo _) => RefreshTrayIconAndTooltip();
+    private void OnBatteryUpdated(int _, BatteryChargingState __) => RefreshTrayIconAndTooltip();
+    private void OnRgbPausedChanged(bool _) => RefreshTrayIconAndTooltip();
 
     private void OnLowBatteryAlert(int batteryPercent)
     {
-        ShowBalloon(
-            "DSFlow — Low Battery",
-            $"Your controller battery is at {batteryPercent}%. Connect via USB-C to recharge.",
-            isWarning: true);
+        if (!_coordinator.Settings.EnableFullscreenOverlayToast)
+        {
+            ShowBalloon(
+                "DSFlow — Low Battery",
+                $"Your controller battery is at {batteryPercent}%. Connect via USB-C to recharge.",
+                isWarning: true);
+        }
+    }
+
+    private void OnFullBatteryAlert()
+    {
+        if (!_coordinator.Settings.EnableFullscreenOverlayToast)
+        {
+            ShowBalloon(
+                "DSFlow — Battery Full",
+                "Your controller is fully charged (100%).",
+                isWarning: false);
+        }
     }
 
     private void OnUpdateAvailableDetected(string latestVersion)
@@ -287,7 +306,7 @@ public sealed class NativeTrayService : IDisposable
         if (msg == _taskbarCreatedMsg && _taskbarCreatedMsg != 0)
         {
             AddTrayIcon();
-            UpdateTooltip();
+            RefreshTrayIconAndTooltip(forceIconRebuild: true);
             return nint.Zero;
         }
 
@@ -329,18 +348,23 @@ public sealed class NativeTrayService : IDisposable
 
         try
         {
-            // Status header (disabled)
+            // Status header (disabled) — reflects any connected PlayStation, Xbox, or Switch controller
+            var activeSlot = _coordinator.GetActiveDisplaySlot();
             var conn = _coordinator.HidService.ConnectionInfo;
+            bool isConnected = conn.IsConnected || (activeSlot?.IsConnected == true);
             string statusLine;
-            if (conn.IsConnected)
+            if (isConnected)
             {
-                string transport = conn.ConnectionType == ConnectionType.Bluetooth ? "BT" : "USB";
-                var input = _coordinator.HidService.LatestInput;
-                statusLine = $"{conn.ControllerName} ({transport}) • {input.BatteryPercent}%";
+                string ctrlName = activeSlot?.IsConnected == true ? activeSlot.ControllerName : conn.ControllerName;
+                int slotNum = activeSlot?.IsConnected == true ? activeSlot.SlotNumber : 1;
+                var transportType = activeSlot?.IsConnected == true ? activeSlot.ConnectionType : conn.ConnectionType;
+                string transport = transportType == ConnectionType.Bluetooth ? "BT" : "USB";
+                int batt = conn.IsConnected ? _coordinator.HidService.LatestInput.BatteryPercent : (activeSlot?.BatteryPercent ?? 0);
+                statusLine = $"P{slotNum} • {ctrlName} ({transport}) • {batt}%";
             }
             else
             {
-                statusLine = "DSFlow • Waiting for DualSense";
+                statusLine = "DSFlow • No Controller Connected";
             }
 
             AppendMenuW(hMenu, MfString | MfGrayed, 0, statusLine);
@@ -433,37 +457,98 @@ public sealed class NativeTrayService : IDisposable
             var data = CreateBaseIconData();
             data.UFlags = NifMessage | NifIcon | NifTip;
             data.UCallbackMessage = WmTrayCallback;
-            data.HIcon = _hIcon;
-            data.SzTip = "DSFlow — Rainbow RGB Ready";
+            data.HIcon = _dynamicBatteryIcon != nint.Zero ? _dynamicBatteryIcon : _defaultIcon;
+            data.SzTip = "DSFlow — Ready";
             _iconAdded = Shell_NotifyIconW(NimAdd, ref data);
         }
     }
 
-    private void UpdateTooltip()
+    private void RefreshTrayIconAndTooltip(bool forceIconRebuild = false)
     {
         if (_disposed || _hWnd == nint.Zero || !_iconAdded)
             return;
 
+        var activeSlot = _coordinator.GetActiveDisplaySlot();
         var conn = _coordinator.HidService.ConnectionInfo;
+        bool isConnected = conn.IsConnected || (activeSlot?.IsConnected == true);
+
+        int batteryPct = conn.IsConnected
+            ? _coordinator.HidService.LatestInput.BatteryPercent
+            : (activeSlot?.BatteryPercent ?? 0);
+        var chargingState = conn.IsConnected
+            ? _coordinator.HidService.LatestInput.ChargingState
+            : (activeSlot?.ChargingState ?? BatteryChargingState.Unknown);
+        bool isCharging = chargingState is BatteryChargingState.Charging or BatteryChargingState.Full;
+
         string tip;
-        if (conn.IsConnected)
+        if (isConnected)
         {
-            string transport = conn.ConnectionType == ConnectionType.Bluetooth ? "BT" : "USB";
-            var input = _coordinator.HidService.LatestInput;
-            string rgb = _coordinator.RgbAnimation.IsPaused ? "RGB Paused" : "RGB Active";
-            tip = $"DSFlow • {conn.ControllerName} ({transport}) {input.BatteryPercent}% • {rgb}";
+            string ctrlName = activeSlot?.IsConnected == true ? activeSlot.ControllerName : conn.ControllerName;
+            int slotNum = activeSlot?.IsConnected == true ? activeSlot.SlotNumber : 1;
+            var transportType = activeSlot?.IsConnected == true ? activeSlot.ConnectionType : conn.ConnectionType;
+            string transport = transportType == ConnectionType.Bluetooth ? "BT" : "USB";
+            string chargeLabel = chargingState switch
+            {
+                BatteryChargingState.Charging => "Charging",
+                BatteryChargingState.Full => "Full",
+                BatteryChargingState.Discharging => "Battery",
+                _ => "Connected"
+            };
+            tip = $"DSFlow • P{slotNum} {ctrlName} ({transport}) • {batteryPct}% ({chargeLabel})";
         }
         else
         {
-            tip = "DSFlow • Waiting for DualSense";
+            tip = "DSFlow • No Controller Connected";
         }
 
         lock (_notifyLock)
         {
-            var data = CreateBaseIconData();
-            data.UFlags = NifTip;
-            data.SzTip = Truncate(tip, 127);
-            Shell_NotifyIconW(NimModify, ref data);
+            uint flags = NifTip;
+            nint iconToUse = _defaultIcon;
+
+            bool iconStateChanged = forceIconRebuild ||
+                                    isConnected != _renderedConnected ||
+                                    (isConnected && (batteryPct != _renderedBatteryPercent || isCharging != _renderedCharging));
+
+            if (iconStateChanged)
+            {
+                nint previousDynamic = _dynamicBatteryIcon;
+                if (isConnected)
+                {
+                    nint created = NativeBatteryIconRenderer.CreateBatteryPercentageIcon(batteryPct, isCharging);
+                    _dynamicBatteryIcon = created;
+                    iconToUse = created != nint.Zero ? created : _defaultIcon;
+                }
+                else
+                {
+                    _dynamicBatteryIcon = nint.Zero;
+                    iconToUse = _defaultIcon;
+                }
+
+                _renderedConnected = isConnected;
+                _renderedBatteryPercent = batteryPct;
+                _renderedCharging = isCharging;
+                flags |= NifIcon;
+
+                var data = CreateBaseIconData();
+                data.UFlags = flags;
+                data.HIcon = iconToUse;
+                data.SzTip = Truncate(tip, 127);
+                Shell_NotifyIconW(NimModify, ref data);
+
+                // Strictly destroy the previous dynamic HICON AFTER Shell_NotifyIconW adopts the new handle
+                if (previousDynamic != nint.Zero && previousDynamic != _dynamicBatteryIcon)
+                {
+                    DestroyIcon(previousDynamic);
+                }
+            }
+            else
+            {
+                var data = CreateBaseIconData();
+                data.UFlags = NifTip;
+                data.SzTip = Truncate(tip, 127);
+                Shell_NotifyIconW(NimModify, ref data);
+            }
         }
     }
 
@@ -530,14 +615,23 @@ public sealed class NativeTrayService : IDisposable
         _coordinator.ConnectionStateChanged -= OnStateChanged;
         _coordinator.BatteryUpdated -= OnBatteryUpdated;
         _coordinator.LowBatteryAlertTriggered -= OnLowBatteryAlert;
+        _coordinator.FullBatteryAlertTriggered -= OnFullBatteryAlert;
         _coordinator.RgbAnimation.PausedStateChanged -= OnRgbPausedChanged;
         _updater.UpdateAvailableDetected -= OnUpdateAvailableDetected;
 
         RemoveTrayIcon();
-        if (_hIcon != nint.Zero)
+        lock (_notifyLock)
         {
-            DestroyIcon(_hIcon);
-            _hIcon = nint.Zero;
+            if (_dynamicBatteryIcon != nint.Zero)
+            {
+                DestroyIcon(_dynamicBatteryIcon);
+                _dynamicBatteryIcon = nint.Zero;
+            }
+            if (_defaultIcon != nint.Zero)
+            {
+                DestroyIcon(_defaultIcon);
+                _defaultIcon = nint.Zero;
+            }
         }
     }
 }

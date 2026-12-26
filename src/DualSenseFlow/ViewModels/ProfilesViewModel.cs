@@ -42,7 +42,8 @@ public sealed partial class ProfilesViewModel : ObservableObject
         Profiles.Clear();
         foreach (var p in _ipc.Profiles)
         {
-            string badges = $"RGB: {p.Lighting.Mode}  •  Emu: {p.EmulationMode}  •  L2: {p.LeftTrigger.Mode} / R2: {p.RightTrigger.Mode}";
+            string emuLabel = DualSenseFlow.Core.Models.ControllerCatalog.GetDescriptor(p.EmulationTarget).ShortBadge;
+            string badges = $"RGB: {p.Lighting.Mode}  •  Emu: {emuLabel}  •  L2: {p.LeftTrigger.Mode} / R2: {p.RightTrigger.Mode}";
             Profiles.Add(new ProfileListItem
             {
                 Id = p.Id,

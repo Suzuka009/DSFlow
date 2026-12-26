@@ -7,8 +7,8 @@
                  Title="DSFlow"
                  Icon="pack://application:,,,/Assets/app.ico"
                  FontFamily="{StaticResource UiFontFamily}"
-                 Width="1140"
-                 Height="750"
+                 Width="1160"
+                 Height="760"
                  MinWidth="960"
                  MinHeight="640"
                  WindowStartupLocation="CenterScreen"
@@ -22,6 +22,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:LightingViewModel}">
             <pages:LightingView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SwitchColorsViewModel}">
+            <pages:SwitchColorsView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:TriggersViewModel}">
             <pages:TriggersView />
@@ -46,7 +49,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Cohesive Custom Title Bar (Theme-Aware across Stealth OLED -> Porcelain Light) -->
+        <!-- Cohesive Custom Title Bar -->
         <Border Grid.Row="0"
                 Background="{DynamicResource TitleBarSurfaceBrush}"
                 BorderBrush="{DynamicResource DividerBrush}"
@@ -79,19 +82,19 @@
                             Padding="5,1"
                             Margin="8,0,0,0"
                             VerticalAlignment="Center">
-                        <TextBlock Text="v1.3.1"
+                        <TextBlock Text="v1.4.0"
                                    FontSize="9.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextMutedBrush}" />
                     </Border>
                 </StackPanel>
 
-                <!-- Window Caption Controls (Minimize, Maximize/Restore, Close-to-Tray) -->
+                <!-- Window Caption Controls -->
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource CaptionButtonStyle}"
-                            ToolTip="Minimize"
+                            ToolTip="Minimize window (pauses UI rendering or hides to System Tray)"
                             Click="OnMinimizeClick">
                         <Path Data="{StaticResource IconCaptionMinimize}"
                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -100,7 +103,7 @@
                     </Button>
                     <Button x:Name="MaximizeRestoreButton"
                             Style="{StaticResource CaptionButtonStyle}"
-                            ToolTip="Maximize / Restore"
+                            ToolTip="Maximize or restore window size"
                             Click="OnMaximizeRestoreClick">
                         <Path x:Name="MaximizeRestoreIcon"
                               Data="{StaticResource IconCaptionMaximize}"
@@ -109,7 +112,7 @@
                               Width="10" Height="10" />
                     </Button>
                     <Button Style="{StaticResource CloseCaptionButtonStyle}"
-                            ToolTip="Close (Hide to Tray)"
+                            ToolTip="Close window to System Tray (keeps ultra-low-RAM daemon active)"
                             Click="OnCloseClick">
                         <Path Data="{StaticResource IconCaptionClose}"
                               Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -120,10 +123,10 @@
             </Grid>
         </Border>
 
-        <!-- Main Shell: Refined Left Sidebar + Page Viewport -->
+        <!-- Main Shell: Context-Aware Left Sidebar + Page Viewport -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="244" />
+                <ColumnDefinition Width="246" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -134,70 +137,106 @@
                     BorderThickness="0,0,1,0"
                     Padding="14,16">
                 <DockPanel LastChildFill="True">
-                    <!-- Bottom Live Hardware Status Card -->
-                    <Border DockPanel.Dock="Bottom"
-                            Background="{DynamicResource CardSurfaceBrush}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            Padding="13"
-                            Margin="0,12,0,0">
-                        <StackPanel>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <!-- Live RGB Lightbar Status Dot -->
-                                <Ellipse Width="9"
-                                         Height="9"
-                                         VerticalAlignment="Center"
-                                         Margin="0,0,8,0"
-                                         Fill="{Binding SidebarRgbColor, Converter={StaticResource RgbToBrush}}" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding SidebarControllerTitle}"
-                                           FontSize="12.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding SidebarBatteryText}"
+                    <!-- Bottom Live Hardware Status Card + Multi-Player Slot Switcher -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <!-- Player 1..4 Switcher Pills -->
+                        <ItemsControl ItemsSource="{Binding PlayerSlots}"
+                                      Visibility="{Binding ShowPlayerSlotBar, Converter={StaticResource BoolToVis}}"
+                                      Margin="0,0,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Margin="0,0,4,0"
+                                            Padding="0,5"
+                                            Cursor="Hand"
+                                            ToolTip="{Binding TooltipText}"
+                                            Command="{Binding DataContext.SelectPlayerSlotCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding SlotNumber}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryActionButtonStyle}">
+                                                <Setter Property="Opacity" Value="0.45" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter Property="FontWeight" Value="Bold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <TextBlock Text="{Binding Label}" FontSize="11" HorizontalAlignment="Center" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Background="{DynamicResource CardSurfaceBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="13">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,8,0"
+                                             Fill="{Binding SidebarRgbColor, Converter={StaticResource RgbToBrush}}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding SidebarControllerTitle}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding SidebarBatteryText}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource StatusSuccessBrush}" />
+                                </Grid>
+
+                                <TextBlock Text="{Binding SidebarConnectionText}"
                                            FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource StatusSuccessBrush}" />
-                            </Grid>
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="17,3,0,9" />
 
-                            <TextBlock Text="{Binding SidebarConnectionText}"
-                                       FontSize="11.5"
-                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                       Margin="17,3,0,9" />
+                                <ProgressBar Value="{Binding SidebarBatteryPercent}"
+                                             Maximum="100"
+                                             Height="3.5"
+                                             Foreground="{DynamicResource AccentBrush}"
+                                             Background="{DynamicResource TrackBackgroundBrush}" />
 
-                            <ProgressBar Value="{Binding SidebarBatteryPercent}"
-                                         Maximum="100"
-                                         Height="3.5"
-                                         Foreground="{DynamicResource AccentBrush}"
-                                         Background="{DynamicResource TrackBackgroundBrush}" />
+                                <TextBlock Margin="0,9,0,0"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis">
+                                    <Run Text="Profile: " />
+                                    <Run Text="{Binding SidebarProfileName, Mode=OneWay}"
+                                         Foreground="{DynamicResource TextSecondaryBrush}"
+                                         FontWeight="Medium" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
-                            <TextBlock Margin="0,9,0,0"
-                                       FontSize="11"
-                                       Foreground="{DynamicResource TextMutedBrush}"
-                                       TextTrimming="CharacterEllipsis">
-                                <Run Text="Profile: " />
-                                <Run Text="{Binding SidebarProfileName, Mode=OneWay}"
-                                     Foreground="{DynamicResource TextSecondaryBrush}"
-                                     FontWeight="Medium" />
-                            </TextBlock>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Uniform Monochrome Vector Navigation -->
+                    <!-- Context-Aware Monochrome Vector Navigation -->
                     <StackPanel>
                         <TextBlock Text="HARDWARE"
                                    Style="{StaticResource EyebrowLabelStyle}"
                                    Margin="12,2,0,8" />
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     ToolTip="Live 1:1 controller visualizer, connection status, and quick stick deadzones"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Dashboard, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Dashboard}">
@@ -205,15 +244,15 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconDashboard}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeLineJoin="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" Width="24" Height="24" />
                                 </Viewbox>
                                 <TextBlock Text="Dashboard" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     Visibility="{Binding ShowLightingTab, Converter={StaticResource BoolToVis}}"
+                                     ToolTip="Customize RGB Lightbar cycling, static color swatches, player LEDs, and mic indicator"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Lighting, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Lighting}">
@@ -221,16 +260,31 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconLighting}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
                                 </Viewbox>
                                 <TextBlock Text="Lighting &amp; LEDs" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     Visibility="{Binding ShowSwitchColorsTab, Converter={StaticResource BoolToVis}}"
+                                     ToolTip="Read, edit, and flash Nintendo Switch Joy-Con &amp; Pro Controller shell colors to SPI Flash"
+                                     IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=SwitchColors, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="{x:Static vm:NavSection.SwitchColors}">
+                            <StackPanel Orientation="Horizontal">
+                                <Viewbox Width="16" Height="16" Margin="0,0,11,0">
+                                    <Path Data="{StaticResource IconSwitch}"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" Width="24" Height="24" />
+                                </Viewbox>
+                                <TextBlock Text="Joy-Con Colors (SPI)" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     Visibility="{Binding ShowTriggersTab, Converter={StaticResource BoolToVis}}"
+                                     ToolTip="Tune adaptive trigger resistance, impulse triggers, HD rumble, and motor intensity"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Triggers, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Triggers}">
@@ -238,15 +292,14 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconTriggers}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeLineJoin="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" Width="24" Height="24" />
                                 </Viewbox>
-                                <TextBlock Text="Triggers &amp; Haptics" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TriggersTabTitle}" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     ToolTip="Touchpad mouse, 6-axis IMU gyro aiming, and live Analog Stick &amp; Drift Tester"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=TouchpadGyro, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.TouchpadGyro}">
@@ -254,17 +307,14 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconMotion}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeLineJoin="Round"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
                                 </Viewbox>
-                                <TextBlock Text="Touchpad &amp; Gyro" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding MotionTabTitle}" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     ToolTip="Configure multi-brand virtual controller emulation per player slot"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Emulation, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Emulation}">
@@ -272,13 +322,9 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconEmulation}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeLineJoin="Round"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
                                 </Viewbox>
-                                <TextBlock Text="Emulation (ViGEm)" VerticalAlignment="Center" />
+                                <TextBlock Text="Emulation" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
@@ -287,6 +333,7 @@
                                    Margin="12,18,0,8" />
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     ToolTip="Create, edit, duplicate, and switch persistent JSON controller profiles"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Profiles, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Profiles}">
@@ -294,17 +341,14 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconProfiles}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeLineJoin="Round"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
                                 </Viewbox>
                                 <TextBlock Text="Profiles" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
                         <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     ToolTip="Themes, custom accent color, Controller Packs, Drivers, Overlay Toast, Startup &amp; Updates"
                                      IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Settings, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Settings}">
@@ -312,10 +356,7 @@
                                 <Viewbox Width="16" Height="16" Margin="0,0,11,0">
                                     <Path Data="{StaticResource IconSettings}"
                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                          StrokeThickness="1.7"
-                                          StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round"
-                                          Width="24" Height="24" />
+                                          StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
                                 </Viewbox>
                                 <TextBlock Text="Settings &amp; Tray" VerticalAlignment="Center" />
                             </StackPanel>
@@ -324,13 +365,60 @@
                 </DockPanel>
             </Border>
 
-            <!-- Active Page Viewport -->
-            <ScrollViewer Grid.Column="1"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          Padding="28,22,28,28">
-                <ContentControl Content="{Binding CurrentPageViewModel}" />
-            </ScrollViewer>
+            <!-- Active Page Viewport (Scrollbars Completely Hidden Globally; Smooth Mouse Wheel) -->
+            <Grid Grid.Column="1">
+                <ScrollViewer VerticalScrollBarVisibility="Hidden"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="28,22,28,28">
+                    <ContentControl Content="{Binding CurrentPageViewModel}" />
+                </ScrollViewer>
+
+                <!-- On-Demand Controller Pack Floating Popup -->
+                <Border HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,24,22"
+                        Width="360"
+                        Background="{DynamicResource CardSurfaceBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1.25"
+                        CornerRadius="12"
+                        Padding="16"
+                        Visibility="{Binding ShowPackPopup, Converter={StaticResource BoolToVis}}">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.45" Color="#000000" />
+                    </Border.Effect>
+                    <StackPanel>
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="{Binding PackPopupTitle}" FontWeight="SemiBold" FontSize="13.5"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <Border HorizontalAlignment="Right" Background="{DynamicResource CardElevatedBrush}"
+                                    CornerRadius="5" Padding="6,2">
+                                <TextBlock Text="{Binding PackPopupSize}" FontSize="10.5" FontFamily="{StaticResource MonoFontFamily}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding PackPopupDescription}" Style="{StaticResource FieldLabelStyle}"
+                                   TextWrapping="Wrap" Margin="0,2,0,10" />
+
+                        <StackPanel Visibility="{Binding IsDownloadingPopupPack, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                            <TextBlock Text="{Binding PackPopupStatus}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,4" />
+                            <ProgressBar Value="{Binding PackPopupProgress}" Maximum="100" Height="4"
+                                         Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Later" Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Command="{Binding DismissPackPopupCommand}"
+                                    ToolTip="Dismiss this prompt (you can install packs anytime in Settings)"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Download Pack" Style="{StaticResource PrimaryActionButtonStyle}"
+                                    Command="{Binding DownloadPopupPackCommand}"
+                                    IsEnabled="{Binding IsDownloadingPopupPack, Converter={StaticResource InvBool}}"
+                                    ToolTip="Download controller 1:1 assets and presets locally" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </ui:FluentWindow>

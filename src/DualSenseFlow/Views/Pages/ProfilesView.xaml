@@ -15,8 +15,12 @@
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Open Folder" Style="{StaticResource SecondaryActionButtonStyle}" Command="{Binding OpenProfilesFolderCommand}" Margin="0,0,8,0" />
-                <Button Content="Restore Defaults" Style="{StaticResource SecondaryActionButtonStyle}" Command="{Binding ResetBuiltInProfilesCommand}" />
+                <Button Content="Open Folder" Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Open the %LocalAppData%\DSFlow\profiles directory in File Explorer"
+                        Command="{Binding OpenProfilesFolderCommand}" Margin="0,0,8,0" />
+                <Button Content="Restore Defaults" Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Reset all built-in factory profiles without deleting your custom profiles"
+                        Command="{Binding ResetBuiltInProfilesCommand}" />
             </StackPanel>
         </Grid>
 
@@ -28,11 +32,13 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <ui:TextBox PlaceholderText="New profile name (e.g., Cyberpunk 2077, Elden Ring)..."
+                            ToolTip="Enter a name for a new JSON profile cloned from your current settings"
                             Text="{Binding NewProfileName, UpdateSourceTrigger=PropertyChanged}"
                             Margin="0,0,10,0" />
                 <Button Grid.Column="1"
                         Content="Create Profile"
                         Style="{StaticResource PrimaryActionButtonStyle}"
+                        ToolTip="Create and immediately activate the new controller profile"
                         Command="{Binding CreateProfileCommand}" />
             </Grid>
         </Border>

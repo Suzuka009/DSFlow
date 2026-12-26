@@ -23,8 +23,10 @@
 
             <!-- Default Accent Tokens (updated dynamically at runtime by ThemeService) -->
             <Color x:Key="AccentColor">#DCE1EA</Color>
+            <Color x:Key="AccentGlowColor">#8CDCE1EA</Color>
             <SolidColorBrush x:Key="AccentBrush" Color="#DCE1EA" />
             <SolidColorBrush x:Key="AccentHoverBrush" Color="#EEF1F6" />
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#BFC7D5" />
             <SolidColorBrush x:Key="AccentSubtleBrush" Color="#1ADCE1EA" />
             <SolidColorBrush x:Key="AccentForegroundBrush" Color="#0E1015" />
 
@@ -32,6 +34,327 @@
             <FontFamily x:Key="UiFontFamily">Segoe UI Variable Text, Segoe UI Variable Display, Segoe UI</FontFamily>
             <FontFamily x:Key="UiDisplayFontFamily">Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI</FontFamily>
             <FontFamily x:Key="MonoFontFamily">Cascadia Mono, Consolas, Courier New</FontFamily>
+
+            <!-- ====================================================================== -->
+            <!-- GLOBAL STYLING UPGRADES: Hidden Scrollbars, Cloud ToolTips, Sliders, ComboBoxes -->
+            <!-- ====================================================================== -->
+
+            <!-- 1. Completely Hide All Scrollbars Globally (Smooth Mouse-Wheel Retained) -->
+            <Style TargetType="ScrollBar">
+                <Setter Property="Width" Value="0" />
+                <Setter Property="Height" Value="0" />
+                <Setter Property="Opacity" Value="0" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Style>
+
+            <Style TargetType="ScrollViewer">
+                <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+                <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="PanningMode" Value="VerticalOnly" />
+            </Style>
+
+            <!-- 2. Cloud-Style Floating Hover ToolTip -->
+            <Style TargetType="ToolTip">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="HasDropShadow" Value="False" />
+                <Setter Property="Placement" Value="Top" />
+                <Setter Property="VerticalOffset" Value="-6" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToolTip">
+                            <Border x:Name="CloudRoot"
+                                    Background="{DynamicResource CardElevatedBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="11,7"
+                                    Margin="8"
+                                    MaxWidth="310"
+                                    Opacity="0">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.35" Color="#000000" />
+                                </Border.Effect>
+                                <ContentPresenter>
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <EventTrigger RoutedEvent="ToolTip.Opened">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="CloudRoot"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             From="0" To="1" Duration="0:0:0.14" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 3. Modern Tactile Global Slider Style (Filled Accent Track + Smooth Hover/Drag Glow) -->
+            <Style TargetType="Slider">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="IsMoveToPointEnabled" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Slider">
+                            <Grid VerticalAlignment="Center" Background="Transparent">
+                                <!-- Background Track -->
+                                <Border Height="5"
+                                        CornerRadius="2.5"
+                                        VerticalAlignment="Center"
+                                        Background="{DynamicResource TrackBackgroundBrush}" />
+
+                                <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                    <!-- Filled Active Accent Track -->
+                                    <Track.DecreaseRepeatButton>
+                                        <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" Cursor="Hand">
+                                            <RepeatButton.Template>
+                                                <ControlTemplate TargetType="RepeatButton">
+                                                    <Border Height="5"
+                                                            CornerRadius="2.5,0,0,2.5"
+                                                            VerticalAlignment="Center"
+                                                            Background="{DynamicResource AccentBrush}" />
+                                                </ControlTemplate>
+                                            </RepeatButton.Template>
+                                        </RepeatButton>
+                                    </Track.DecreaseRepeatButton>
+
+                                    <Track.IncreaseRepeatButton>
+                                        <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" Cursor="Hand">
+                                            <RepeatButton.Template>
+                                                <ControlTemplate TargetType="RepeatButton">
+                                                    <Border Height="16" Background="Transparent" />
+                                                </ControlTemplate>
+                                            </RepeatButton.Template>
+                                        </RepeatButton>
+                                    </Track.IncreaseRepeatButton>
+
+                                    <Track.Thumb>
+                                        <Thumb x:Name="SliderThumb" Focusable="False" Cursor="Hand">
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Grid Width="20" Height="20" Background="Transparent">
+                                                        <Ellipse x:Name="ThumbGlow"
+                                                                 Width="20" Height="20"
+                                                                 Fill="{DynamicResource AccentSubtleBrush}"
+                                                                 Opacity="0" />
+                                                        <Ellipse x:Name="ThumbOuter"
+                                                                 Width="14" Height="14"
+                                                                 Fill="{DynamicResource AccentBrush}"
+                                                                 Stroke="{DynamicResource CardSurfaceBrush}"
+                                                                 StrokeThickness="2">
+                                                            <Ellipse.Effect>
+                                                                <DropShadowEffect x:Name="ThumbShadow"
+                                                                                  BlurRadius="8"
+                                                                                  ShadowDepth="1"
+                                                                                  Opacity="0.35"
+                                                                                  Color="{DynamicResource AccentColor}" />
+                                                            </Ellipse.Effect>
+                                                        </Ellipse>
+                                                        <Ellipse x:Name="ThumbCore"
+                                                                 Width="5" Height="5"
+                                                                 Fill="{DynamicResource AccentForegroundBrush}"
+                                                                 Opacity="0.85" />
+                                                    </Grid>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ThumbGlow" Property="Opacity" Value="1" />
+                                                            <Setter TargetName="ThumbOuter" Property="Width" Value="15.5" />
+                                                            <Setter TargetName="ThumbOuter" Property="Height" Value="15.5" />
+                                                            <Setter TargetName="ThumbOuter" Property="Fill" Value="{DynamicResource AccentHoverBrush}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsDragging" Value="True">
+                                                            <Setter TargetName="ThumbGlow" Property="Opacity" Value="1" />
+                                                            <Setter TargetName="ThumbOuter" Property="Width" Value="16" />
+                                                            <Setter TargetName="ThumbOuter" Property="Height" Value="16" />
+                                                            <Setter TargetName="ThumbOuter" Property="Fill" Value="{DynamicResource AccentPressedBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 4. Redesigned Global ComboBoxItem & ComboBox (Zero Rectangular Borders + Rotating Chevron + Soft Shadow Popup) -->
+            <Style TargetType="ComboBoxItem">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                <Setter Property="Padding" Value="12,8" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBoxItem">
+                            <Border x:Name="ItemBd"
+                                    Background="Transparent"
+                                    CornerRadius="7"
+                                    Padding="{TemplateBinding Padding}"
+                                    Margin="4,2">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="ItemBd" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="ItemBd" Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style TargetType="ComboBox">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBox">
+                            <Grid>
+                                <ToggleButton x:Name="ToggleBtn"
+                                              Focusable="False"
+                                              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                              ClickMode="Press">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="ComboChrome"
+                                                    Background="{DynamicResource CardElevatedBrush}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8"
+                                                    Padding="12,0,10,0">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Path x:Name="ChevronPath"
+                                                          Grid.Column="1"
+                                                          Data="{StaticResource IconChevronDown}"
+                                                          Stroke="{DynamicResource TextSecondaryBrush}"
+                                                          StrokeThickness="1.5"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          StrokeLineJoin="Round"
+                                                          Width="11" Height="11"
+                                                          Stretch="Uniform"
+                                                          VerticalAlignment="Center"
+                                                          Margin="8,0,0,0"
+                                                          RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform>
+                                                            <RotateTransform x:Name="ChevronRotate" Angle="0" />
+                                                        </Path.RenderTransform>
+                                                    </Path>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ComboChrome" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                                    <Setter TargetName="ComboChrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="ComboChrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    <Setter TargetName="ChevronPath" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ChevronRotate"
+                                                                                 Storyboard.TargetProperty="Angle"
+                                                                                 To="180" Duration="0:0:0.16" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="ChevronRotate"
+                                                                                 Storyboard.TargetProperty="Angle"
+                                                                                 To="0" Duration="0:0:0.16" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+
+                                <ContentPresenter x:Name="ContentSite"
+                                                  IsHitTestVisible="False"
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  Margin="12,0,34,0"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left" />
+
+                                <Popup x:Name="PART_Popup"
+                                       Placement="Bottom"
+                                       VerticalOffset="4"
+                                       IsOpen="{TemplateBinding IsDropDownOpen}"
+                                       AllowsTransparency="True"
+                                       Focusable="False"
+                                       PopupAnimation="Slide">
+                                    <Border x:Name="DropDownBorder"
+                                            MinWidth="{TemplateBinding ActualWidth}"
+                                            MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                            Background="{DynamicResource CardSurfaceBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="10"
+                                            Padding="0,4"
+                                            Margin="6,2,6,12">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.42" Color="#000000" />
+                                        </Border.Effect>
+                                        <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
             <!-- Luxury Minimalist Card Container -->
             <Style x:Key="SectionCardStyle" TargetType="Border">

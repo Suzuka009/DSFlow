@@ -5,12 +5,12 @@
     <StackPanel>
         <!-- Header -->
         <StackPanel Margin="0,0,0,20">
-            <TextBlock Text="Virtual Controller Emulation" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Emulate an Xbox 360 or DualShock 4 gamepad over both USB-C and Bluetooth via ViGEmBus."
-                       Style="{StaticResource PageSubtitleStyle}" />
+            <TextBlock Text="Emulation" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Manufacturer-grouped virtual controller targets with automatic hardware matching, zero ghost controllers on disconnect, and 4-player local co-op isolation."
+                       Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap" />
         </StackPanel>
 
-        <!-- ViGEmBus Missing Alert Banner -->
+        <!-- Smart Missing-Driver Alert Banner with One-Click Auto-Install -->
         <Border Style="{StaticResource SectionCardStyle}"
                 Visibility="{Binding IsViGEmInstalled, Converter={StaticResource InvBoolToVis}}"
                 BorderBrush="{DynamicResource StatusWarningBrush}"
@@ -19,22 +19,36 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                     <Ellipse Width="9" Height="9" Fill="{DynamicResource StatusWarningBrush}" Margin="0,0,9,0" VerticalAlignment="Center" />
-                    <TextBlock Text="ViGEmBus Driver Not Detected" Style="{StaticResource CardHeaderStyle}" />
+                    <TextBlock Text="Missing Required Driver: ViGEmBus" Style="{StaticResource CardHeaderStyle}" />
                 </StackPanel>
-                <TextBlock Text="{Binding DriverStatusMessage}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="18,0,0,14" />
+                <TextBlock Text="{Binding DriverStatusMessage}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="18,0,0,12" />
+
+                <StackPanel Visibility="{Binding IsInstallingViGEm, Converter={StaticResource BoolToVis}}" Margin="18,0,0,12">
+                    <ProgressBar Value="{Binding ViGEmInstallProgress}" Maximum="100" Height="5"
+                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
+                </StackPanel>
+
                 <StackPanel Orientation="Horizontal" Margin="18,0,0,0">
-                    <Button Content="Download ViGEmBus Installer"
+                    <Button Content="Download &amp; Auto-Install ViGEmBus"
                             Style="{StaticResource PrimaryActionButtonStyle}"
-                            Command="{Binding OpenViGEmDownloadPageCommand}"
+                            Command="{Binding InstallViGEmBusAutoCommand}"
+                            IsEnabled="{Binding IsInstallingViGEm, Converter={StaticResource InvBool}}"
+                            ToolTip="Automatically download and silently install the ViGEmBus driver (UAC prompt only)"
                             Margin="0,0,8,0" />
                     <Button Content="Retry Detection"
                             Style="{StaticResource SecondaryActionButtonStyle}"
-                            Command="{Binding RetryDriverDetectionCommand}" />
+                            Command="{Binding RetryDriverDetectionCommand}"
+                            ToolTip="Re-check Windows for an installed ViGEmBus kernel driver"
+                            Margin="0,0,8,0" />
+                    <Button Content="Manual Releases Page"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Command="{Binding OpenViGEmDownloadPageCommand}"
+                            ToolTip="Open official ViGEmBus GitHub Releases in your browser" />
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- ViGEmBus Healthy Banner -->
+        <!-- Healthy Active Emulation Banner -->
         <Border Style="{StaticResource SectionCardStyle}"
                 Visibility="{Binding IsViGEmInstalled, Converter={StaticResource BoolToVis}}"
                 Margin="0,0,0,16"
@@ -43,7 +57,7 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="9" Height="9" Fill="{DynamicResource StatusSuccessBrush}" Margin="0,0,9,0" VerticalAlignment="Center" />
-                        <TextBlock Text="ViGEmBus Driver Ready" FontSize="13.5" FontWeight="SemiBold"
+                        <TextBlock Text="Virtual Bus Ready" FontSize="13.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                     </StackPanel>
                     <TextBlock Text="{Binding ActiveTargetText}" Style="{StaticResource FieldLabelStyle}" Margin="18,4,0,0" />
@@ -51,102 +65,196 @@
                 <Border HorizontalAlignment="Right"
                         VerticalAlignment="Center"
                         Background="{DynamicResource AccentSubtleBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1"
                         CornerRadius="6"
                         Padding="10,4">
-                    <TextBlock FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}">
-                        <Run Text="Mode: " />
-                        <Run Text="{Binding SelectedMode, Mode=OneWay}" />
-                    </TextBlock>
+                    <TextBlock FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+                               Text="{Binding ActiveTargetBadge}" />
                 </Border>
             </Grid>
         </Border>
 
-        <!-- Emulation Mode Selector Cards (100% Dynamically Bound to Active Mode) -->
+        <!-- Manufacturer-Grouped Emulation Target Dropdown Selectors + Off -->
         <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
             <StackPanel>
-                <TextBlock Text="Emulation Target Mode" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,4" />
-                <TextBlock Text="Select how Windows and PC games see your DualSense controller."
-                           Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,16" />
+                <Grid Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Emulation Target Mode" Style="{StaticResource CardHeaderStyle}" />
+                        <TextBlock Text="Choose Off for native hardware, or select any PlayStation, Xbox, or Nintendo Switch target from its brand dropdown."
+                                   Style="{StaticResource FieldLabelStyle}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Content="Off (Native Only)"
+                            Command="{Binding SelectOffCommand}"
+                            ToolTip="Detach virtual controller and expose only the physical controller to Windows">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryActionButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOffActive}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
 
-                <ItemsControl ItemsSource="{Binding ModeCards}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="3" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+                <!-- 3 Manufacturer-Grouped Dropdown Cards -->
+                <UniformGrid Columns="3" Margin="0,0,0,16">
+                    <!-- PlayStation Dropdown Group -->
+                    <Border CornerRadius="10" Padding="16" Margin="0,0,12,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPlayStationActive}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="BorderThickness" Value="1.5" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="PlayStation" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <Border HorizontalAlignment="Right" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="4" Padding="6,1"
+                                        Visibility="{Binding IsPlayStationActive, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="PS5 DualSense / Edge, PS4 DS4, PS3, PS2 &amp; PS1" Style="{StaticResource FieldLabelStyle}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <ComboBox ItemsSource="{Binding PlayStationTargets}"
+                                      SelectedItem="{Binding SelectedPlayStationTarget, Mode=TwoWay}"
+                                      DisplayMemberPath="DisplayName"
+                                      ToolTip="Select a PlayStation virtual controller target (PS5, PS4, PS3, PS2, or PS1)" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Xbox Dropdown Group -->
+                    <Border CornerRadius="10" Padding="16" Margin="0,0,12,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsXboxActive}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="BorderThickness" Value="1.5" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Xbox" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <Border HorizontalAlignment="Right" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="4" Padding="6,1"
+                                        Visibility="{Binding IsXboxActive, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="Xbox Series X|S, Xbox One, Xbox 360 &amp; Original Xbox" Style="{StaticResource FieldLabelStyle}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <ComboBox ItemsSource="{Binding XboxTargets}"
+                                      SelectedItem="{Binding SelectedXboxTarget, Mode=TwoWay}"
+                                      DisplayMemberPath="DisplayName"
+                                      ToolTip="Select an Xbox XInput virtual controller target (Series X|S, One, 360, or Original)" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Nintendo Switch Dropdown Group -->
+                    <Border CornerRadius="10" Padding="16">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSwitchActive}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                        <Setter Property="BorderThickness" Value="1.5" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Nintendo Switch" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <Border HorizontalAlignment="Right" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="4" Padding="6,1"
+                                        Visibility="{Binding IsSwitchActive, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="Switch Pro Controller &amp; Joy-Con (Left / Right / Dual)" Style="{StaticResource FieldLabelStyle}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <ComboBox ItemsSource="{Binding NintendoSwitchTargets}"
+                                      SelectedItem="{Binding SelectedSwitchTarget, Mode=TwoWay}"
+                                      DisplayMemberPath="DisplayName"
+                                      ToolTip="Select a Nintendo Switch virtual mapping (Pro Controller or Joy-Con Left/Right/Dual)" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Auto-Match Emulation Toggle -->
+                <Grid>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Auto-Select Emulation Target on Connect / Disconnect" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Automatically sets Emulation to Off when no controller is connected and matches the detected brand on connect (manual overrides always work)."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     ToolTip="Enable automatic brand matching on connect and automatic Off on disconnect"
+                                     IsChecked="{Binding AutoSelectEmulationTarget, Mode=TwoWay}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Independent 4-Player Multi-Controller Slot Assignment -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Multi-Player Slots (Connection-Order Assignment)" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                <TextBlock Text="Controllers receive Player 1–4 strictly in the order they connect regardless of brand, each with its own independent virtual emulation target."
+                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                <ItemsControl ItemsSource="{Binding PlayerRows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="10"
-                                    Padding="18"
-                                    Margin="0,0,12,0">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
-                                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-                                        <Setter Property="BorderThickness" Value="1" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                                <Setter Property="BorderThickness" Value="1.5" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
+                            <Border Style="{StaticResource InsetSurfaceStyle}" Padding="12,10" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="46" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="230" />
+                                    </Grid.ColumnDefinitions>
 
-                                <DockPanel LastChildFill="True">
-                                    <!-- Action Button Pinned Cleanly to Bottom -->
-                                    <Button DockPanel.Dock="Bottom"
-                                            Content="{Binding ButtonLabel}"
-                                            HorizontalAlignment="Stretch"
-                                            Margin="0,16,0,0"
-                                            Command="{Binding DataContext.SelectEmulationModeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding Mode}">
-                                        <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryActionButtonStyle}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
+                                    <Border Grid.Column="0" Width="34" Height="26" CornerRadius="6" HorizontalAlignment="Left"
+                                            Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+                                        <TextBlock Text="{Binding SlotBadge}" FontWeight="Bold" FontSize="11.5"
+                                                   Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
 
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,4">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <TextBlock Text="{Binding Subtitle}" FontSize="11.5"
-                                                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0" />
-                                            </StackPanel>
-
-                                            <!-- Active Pill Badge (Visible ONLY on Active Mode Card) -->
-                                            <Border HorizontalAlignment="Right"
-                                                    VerticalAlignment="Top"
-                                                    Background="{DynamicResource AccentSubtleBrush}"
-                                                    BorderBrush="{DynamicResource AccentBrush}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="5"
-                                                    Padding="7,2"
-                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="ACTIVE"
-                                                           FontSize="9.5"
-                                                           FontWeight="Bold"
-                                                           Foreground="{DynamicResource AccentBrush}" />
-                                            </Border>
-                                        </Grid>
-
-                                        <TextBlock Text="{Binding Description}"
-                                                   Style="{StaticResource FieldLabelStyle}"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,8,0,0" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,12,0">
+                                        <TextBlock Text="{Binding ControllerName}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding FamilyLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
                                     </StackPanel>
-                                </DockPanel>
+
+                                    <ComboBox Grid.Column="2"
+                                              ItemsSource="{Binding AllTargets}"
+                                              SelectedItem="{Binding SelectedDescriptor, Mode=TwoWay}"
+                                              DisplayMemberPath="DisplayName"
+                                              IsEnabled="{Binding IsConnected}"
+                                              ToolTip="Choose an independent virtual controller emulation target for this player slot" />
+                                </Grid>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -154,25 +262,18 @@
             </StackPanel>
         </Border>
 
-        <!-- Rumble Forwarding & Mapping Reference -->
+        <!-- Rumble Forwarding -->
         <Border Style="{StaticResource SectionCardStyle}">
-            <StackPanel>
-                <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Game Rumble Feedback Passthrough" Style="{StaticResource CardHeaderStyle}" />
-                        <TextBlock Text="Routes virtual Xbox 360 / DualShock 4 vibration directly to the DualSense haptic motors (scaled by Master Intensity)."
-                                   Style="{StaticResource FieldLabelStyle}" Margin="0,3,0,0" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     IsChecked="{Binding ForwardEmulatedRumble, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Style="{StaticResource InsetSurfaceStyle}" Padding="13">
-                    <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap">
-                        Mapping: Cross → A  •  Circle → B  •  Square → X  •  Triangle → Y  •  Create → Back/Share  •  Options → Start/Options  •  PS → Guide  •  L2/R2 Analog + Radial Deadzones + Optional Gyro-to-Right-Stick Aim.
-                    </TextBlock>
-                </Border>
-            </StackPanel>
+            <Grid>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Game Rumble Feedback Passthrough" Style="{StaticResource CardHeaderStyle}" />
+                    <TextBlock Text="Routes virtual gamepad vibration directly back to physical haptic/rumble motors (scaled by Master Intensity)."
+                               Style="{StaticResource FieldLabelStyle}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+                <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                 ToolTip="Forward game rumble from emulated virtual controllers to your physical gamepad"
+                                 IsChecked="{Binding ForwardEmulatedRumble, Mode=TwoWay}" />
+            </Grid>
         </Border>
     </StackPanel>
 </UserControl>

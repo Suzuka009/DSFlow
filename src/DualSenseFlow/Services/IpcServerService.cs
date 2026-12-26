@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using DualSenseFlow.Core.Hid;
 using DualSenseFlow.Core.Ipc;
 using DualSenseFlow.Core.Models;
 
@@ -200,6 +201,7 @@ public sealed class IpcServerService : IDisposable
 
             case "RescanController":
                 _coordinator.HidService.TriggerReconnectScan();
+                _coordinator.MultiScanner.TriggerScan();
                 return new IpcResponse(true);
 
             case "RecalibrateGyro":
@@ -209,6 +211,78 @@ public sealed class IpcServerService : IDisposable
             case "RetryViGEm":
                 _coordinator.ViGEm.RetryDriverDetection();
                 return OkPayload(BuildTelemetrySnapshot());
+
+            case "SelectPlayerSlot":
+            {
+                int slot = DeserializePayload<int>(req.PayloadJson);
+                _coordinator.SelectPlayerSlot(slot);
+                return OkPayload(BuildTelemetrySnapshot());
+            }
+
+            case "SetSlotEmulationTarget":
+            {
+                var p = DeserializePayload<SlotEmulationPayload>(req.PayloadJson);
+                if (p is null) return new IpcResponse(false, Error: "Missing slot emulation payload.");
+                _coordinator.SetEmulationTarget(p.Target, p.SlotNumber, persist: true);
+                return OkPayload(BuildFullSnapshot());
+            }
+
+            case "ApplySwitchColors":
+            {
+                var p = DeserializePayload<SwitchColorPayload>(req.PayloadJson);
+                if (p is null) return new IpcResponse(false, Error: "Missing Switch color payload.");
+                var (ok, msg) = _coordinator.ApplySwitchColorsForSlot(p.SlotNumber, p.Colors);
+                return ok ? OkPayload(msg) : new IpcResponse(false, Error: msg);
+            }
+
+            case "ResetSwitchColors":
+            {
+                int slot = DeserializePayload<int>(req.PayloadJson);
+                var (ok, restored, msg) = _coordinator.ResetSwitchColorsForSlot(slot);
+                return OkPayload(new SwitchColorResetResult(ok, restored, msg));
+            }
+
+            case "DownloadPack":
+            {
+                string? packId = DeserializePayload<string>(req.PayloadJson);
+                if (string.IsNullOrWhiteSpace(packId)) return new IpcResponse(false, Error: "Missing pack ID.");
+                _ = Task.Run(() => _coordinator.PackService.DownloadOrUpdatePackAsync(packId), CancellationToken.None);
+                return new IpcResponse(true);
+            }
+
+            case "DeletePack":
+            {
+                string? packId = DeserializePayload<string>(req.PayloadJson);
+                if (string.IsNullOrWhiteSpace(packId)) return new IpcResponse(false, Error: "Missing pack ID.");
+                bool ok = _coordinator.PackService.DeletePack(packId);
+                return OkPayload(ok);
+            }
+
+            case "DismissPackPrompt":
+            {
+                string? packId = DeserializePayload<string>(req.PayloadJson);
+                if (!string.IsNullOrWhiteSpace(packId))
+                    _coordinator.PackService.DismissPackPrompt(packId);
+                return new IpcResponse(true);
+            }
+
+            case "CheckDriverUpdates":
+            {
+                var list = await _coordinator.DriverManager.CheckForDriverUpdatesAsync(ct).ConfigureAwait(false);
+                return OkPayload(list);
+            }
+
+            case "InstallDriver":
+            {
+                string? driverId = DeserializePayload<string>(req.PayloadJson);
+                if (string.IsNullOrWhiteSpace(driverId)) return new IpcResponse(false, Error: "Missing driver ID.");
+                _ = Task.Run(() => _coordinator.DriverManager.DownloadAndSilentInstallAsync(driverId), CancellationToken.None);
+                return new IpcResponse(true);
+            }
+
+            case "PreviewOverlayToast":
+                _coordinator.PreviewOverlayToast();
+                return new IpcResponse(true);
 
             case "UpdateAppSettings":
             {
@@ -248,14 +322,15 @@ public sealed class IpcServerService : IDisposable
         active.RightTrigger = incoming.RightTrigger.Clone();
         active.Haptics = incoming.Haptics.Clone();
         active.Sticks = incoming.Sticks.Clone();
-        active.EmulationMode = incoming.EmulationMode;
+        active.EmulationTarget = incoming.EmulationTarget;
+        active.EmulationMode = ControllerCatalog.ToUnderlyingViGEmMode(incoming.EmulationTarget);
         active.Touchpad = incoming.Touchpad.Clone();
         active.Gyro = incoming.Gyro.Clone();
 
         _coordinator.ApplyLightingChanges(persist: false);
         _coordinator.ApplyBothTriggers(persist: false);
         _coordinator.ApplyHapticsSettings(persist: false);
-        _coordinator.SetEmulationMode(active.EmulationMode, persist: false);
+        _coordinator.SetEmulationTarget(active.EmulationTarget, _coordinator.SelectedPlayerSlot, persist: false);
         _coordinator.SaveActiveProfile();
     }
 
@@ -270,6 +345,8 @@ public sealed class IpcServerService : IDisposable
 
         s.Theme = incoming.Theme;
         s.Accent = incoming.Accent;
+        if (!string.IsNullOrWhiteSpace(incoming.CustomAccentHex))
+            s.CustomAccentHex = incoming.CustomAccentHex.Trim();
         s.StartMinimizedToTray = incoming.StartMinimizedToTray;
         s.MinimizeToTray = incoming.MinimizeToTray;
         s.CloseToTray = incoming.CloseToTray;
@@ -277,7 +354,16 @@ public sealed class IpcServerService : IDisposable
         s.ResetControllerOnExit = incoming.ResetControllerOnExit;
         s.EnableLowBatteryNotifications = incoming.EnableLowBatteryNotifications;
         s.LowBatteryThresholdPercent = Math.Clamp(incoming.LowBatteryThresholdPercent, 5, 50);
+        s.CriticalBatteryThresholdPercent = Math.Clamp(incoming.CriticalBatteryThresholdPercent, 5, s.LowBatteryThresholdPercent);
+        s.NotifyOnFullCharge = incoming.NotifyOnFullCharge;
+        s.EnableFullscreenOverlayToast = incoming.EnableFullscreenOverlayToast;
+        s.OverlayPosition = incoming.OverlayPosition;
         s.AutoCheckUpdatesOnStartup = incoming.AutoCheckUpdatesOnStartup;
+        s.AutoSelectEmulationTarget = incoming.AutoSelectEmulationTarget;
+        if (incoming.CustomColorSwatches is { Count: > 0 })
+        {
+            s.CustomColorSwatches = incoming.CustomColorSwatches.Select(sw => sw.Clone()).ToList();
+        }
 
         _coordinator.ProfileStorage.SaveSettings();
     }
@@ -285,10 +371,56 @@ public sealed class IpcServerService : IDisposable
     private TelemetrySnapshotDto BuildTelemetrySnapshot()
     {
         var c = _coordinator.HidService.ConnectionInfo;
+        var activeSlot = _coordinator.GetActiveDisplaySlot();
+        var allSlots = _coordinator.SlotManager.GetAllSlotsSnapshot();
+
+        var players = allSlots.Select(s => new PlayerSlotSnapshotDto(
+            SlotNumber: s.SlotNumber,
+            IsConnected: s.IsConnected,
+            DeviceId: s.DeviceId,
+            HardwareType: s.HardwareType,
+            Family: s.Family,
+            ControllerName: s.ControllerName,
+            ConnectionType: s.ConnectionType,
+            BatteryPercent: s.BatteryPercent,
+            ChargingState: s.ChargingState,
+            ProfileId: s.ProfileId,
+            EmulationTarget: s.EmulationTarget,
+            ActiveVirtualTarget: s.ActiveVirtualTarget,
+            Capabilities: s.Capabilities,
+            SwitchColors: s.SwitchColors)).ToList();
+
+        bool anyConnected = activeSlot?.IsConnected == true || c.IsConnected;
+        var resolvedHw = activeSlot?.IsConnected == true
+            ? activeSlot.HardwareType
+            : (c.IsConnected ? ControllerCatalog.IdentifyHardware(DualSenseConstants.VendorId, c.ProductId) : ControllerHardwareType.None);
+        var resolvedFamily = ControllerCatalog.GetFamily(resolvedHw);
+        var resolvedName = activeSlot?.IsConnected == true ? activeSlot.ControllerName : c.ControllerName;
+        var resolvedConnType = activeSlot?.IsConnected == true ? activeSlot.ConnectionType : c.ConnectionType;
+        var resolvedTarget = anyConnected
+            ? (activeSlot?.EmulationTarget ?? EmulationTargetMode.Off)
+            : EmulationTargetMode.Off;
+
+        string? pendingPackPrompt = anyConnected
+            ? _coordinator.PackService.GetMissingPackIdForFamily(resolvedFamily)
+            : null;
+        string? missingDriverAlert = anyConnected
+            ? _coordinator.DriverManager.GetMissingRequiredDriverId()
+            : null;
+
         return new TelemetrySnapshotDto(
             Connection: new ConnectionSnapshotDto(
-                c.IsConnected, c.ConnectionType, c.ProductId, c.ControllerName,
-                c.DevicePath, c.MacAddress, c.MaxInputReportLength, c.MaxOutputReportLength),
+                IsConnected: anyConnected,
+                ConnectionType: resolvedConnType,
+                ProductId: activeSlot?.IsConnected == true ? activeSlot.ProductId : c.ProductId,
+                ControllerName: resolvedName,
+                DevicePath: activeSlot?.IsConnected == true ? activeSlot.DeviceId : c.DevicePath,
+                MacAddress: activeSlot?.IsConnected == true && !string.IsNullOrEmpty(activeSlot.MacAddress) ? activeSlot.MacAddress : c.MacAddress,
+                MaxInputReportLength: c.MaxInputReportLength,
+                MaxOutputReportLength: c.MaxOutputReportLength,
+                HardwareType: resolvedHw,
+                Family: resolvedFamily,
+                AssignedPlayerSlot: activeSlot?.IsConnected == true ? activeSlot.SlotNumber : 0),
             Input: _coordinator.HidService.LatestInput,
             LiveLightbarColor: _coordinator.RgbAnimation.CurrentColor,
             IsRgbPaused: _coordinator.RgbAnimation.IsPaused,
@@ -297,11 +429,20 @@ public sealed class IpcServerService : IDisposable
             PacketsSent: _coordinator.HidService.PacketsSent,
             ViGEmDriverInstalled: _coordinator.ViGEm.IsDriverInstalled,
             ViGEmDriverMessage: _coordinator.ViGEm.DriverStatusMessage,
-            ViGEmActiveMode: _coordinator.ViGEm.ActiveMode,
+            ViGEmActiveMode: activeSlot?.IsConnected == true
+                ? _coordinator.ViGEm.GetSlotActiveWireMode(activeSlot.SlotNumber)
+                : VirtualControllerMode.Off,
             IsGyroAimActive: _coordinator.TouchpadGyro.IsGyroAimActive,
             IsCalibratingGyro: _coordinator.HidService.IsCalibratingGyro,
             ActiveProfileId: _coordinator.ActiveProfile.Id,
-            UpdateStatus: _updater.CurrentStatus);
+            UpdateStatus: _updater.CurrentStatus,
+            Players: players,
+            SelectedPlayerSlot: _coordinator.SelectedPlayerSlot,
+            ActiveEmulationTarget: resolvedTarget,
+            Packs: _coordinator.PackService.GetAllPackStatuses(),
+            Drivers: _coordinator.DriverManager.GetAllDriverStatuses(),
+            PendingPackPromptId: pendingPackPrompt,
+            MissingDriverAlertId: missingDriverAlert);
     }
 
     private FullDaemonSnapshotDto BuildFullSnapshot() => new(
@@ -328,4 +469,7 @@ public sealed class IpcServerService : IDisposable
 
     public sealed record RumblePayload(byte Left, byte Right);
     public sealed record ProfileMetadataPayload(string Id, string Name, string Description);
+    public sealed record SlotEmulationPayload(int SlotNumber, EmulationTargetMode Target);
+    public sealed record SwitchColorPayload(int SlotNumber, SwitchControllerColors Colors);
+    public sealed record SwitchColorResetResult(bool Ok, SwitchControllerColors Colors, string Message);
 }

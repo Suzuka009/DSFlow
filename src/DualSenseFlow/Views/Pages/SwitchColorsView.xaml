@@ -1,0 +1,127 @@
+<UserControl x:Class="DualSenseFlow.Views.Pages.SwitchColorsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:DualSenseFlow.Controls">
+    <StackPanel>
+        <!-- Header -->
+        <Grid Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Joy-Con &amp; Pro Controller Colors (SPI)" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Customize physical Body, Buttons, and Grip colors stored in SPI Flash (0x6050) so they display on your actual Nintendo Switch console."
+                           Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Reset Factory"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Command="{Binding ResetFactoryColorsCommand}"
+                        ToolTip="Restore the automatically backed-up factory colors to SPI Flash"
+                        Margin="0,0,8,0" />
+                <Button Content="Apply to SPI Flash"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        Command="{Binding ApplyToSpiFlashCommand}"
+                        ToolTip="Write customized Body, Buttons, and Grip colors directly into the controller's SPI Flash" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Live Physical Color Preview -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Live Hardware Color Preview" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,8" />
+                <controls:DualSenseVisualizerControl Height="240"
+                                                     HardwareType="{Binding HardwareType}"
+                                                     SwitchColors="{Binding PreviewColors}"
+                                                     IsControllerConnected="{Binding IsSwitchConnected}"
+                                                     ShellFill="{DynamicResource VizShellBrush}"
+                                                     ShellInnerFill="{DynamicResource VizShellInnerBrush}"
+                                                     TouchpadFill="{DynamicResource VizTouchpadBrush}"
+                                                     ButtonIdleFill="{DynamicResource VizButtonIdleBrush}"
+                                                     OutlineBrush="{DynamicResource VizBorderBrush}"
+                                                     MutedTextBrush="{DynamicResource TextSecondaryBrush}"
+                                                     AccentBrush="{DynamicResource AccentBrush}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Color Slots Editor -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Controller Color Regions" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
+
+                <UniformGrid Columns="4" Margin="0,0,0,16">
+                    <Button Margin="0,0,10,0" Style="{StaticResource SecondaryActionButtonStyle}"
+                            Command="{Binding PickColorCommand}" CommandParameter="Body"
+                            ToolTip="Click to pick a custom Body shell color">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="18" Height="18" CornerRadius="5" Background="{Binding BodyHex}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,8,0" />
+                            <StackPanel>
+                                <TextBlock Text="Body" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{Binding BodyHex}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Margin="0,0,10,0" Style="{StaticResource SecondaryActionButtonStyle}"
+                            Command="{Binding PickColorCommand}" CommandParameter="Buttons"
+                            ToolTip="Click to pick a custom Face Buttons &amp; D-Pad color">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="18" Height="18" CornerRadius="5" Background="{Binding ButtonsHex}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,8,0" />
+                            <StackPanel>
+                                <TextBlock Text="Buttons" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{Binding ButtonsHex}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Margin="0,0,10,0" Style="{StaticResource SecondaryActionButtonStyle}"
+                            Command="{Binding PickColorCommand}" CommandParameter="LeftGrip"
+                            ToolTip="Click to pick a custom Left Grip / Left Joy-Con shell color">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="18" Height="18" CornerRadius="5" Background="{Binding LeftGripHex}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,8,0" />
+                            <StackPanel>
+                                <TextBlock Text="Left Grip" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{Binding LeftGripHex}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Style="{StaticResource SecondaryActionButtonStyle}"
+                            Command="{Binding PickColorCommand}" CommandParameter="RightGrip"
+                            ToolTip="Click to pick a custom Right Grip / Right Joy-Con shell color">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="18" Height="18" CornerRadius="5" Background="{Binding RightGripHex}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,8,0" />
+                            <StackPanel>
+                                <TextBlock Text="Right Grip" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{Binding RightGripHex}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+
+                <TextBlock Text="Quick Nintendo Presets" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,8" />
+                <WrapPanel>
+                    <Button Content="Neon Blue / Red" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,8,6"
+                            Command="{Binding ApplyPresetCommand}" CommandParameter="Neon" ToolTip="Classic Nintendo Switch Neon Blue &amp; Neon Red" />
+                    <Button Content="OLED White" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,8,6"
+                            Command="{Binding ApplyPresetCommand}" CommandParameter="OledWhite" ToolTip="Clean Switch OLED matte white finish" />
+                    <Button Content="Splatoon Edition" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,8,6"
+                            Command="{Binding ApplyPresetCommand}" CommandParameter="Splatoon" ToolTip="Violet &amp; Acid Green grip accents" />
+                    <Button Content="Hyrule Gold" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,8,6"
+                            Command="{Binding ApplyPresetCommand}" CommandParameter="Zelda" ToolTip="Tears of the Kingdom inspired gold &amp; emerald" />
+                    <Button Content="Stealth Charcoal" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,8,6"
+                            Command="{Binding ApplyPresetCommand}" CommandParameter="Stealth" ToolTip="Matte charcoal body with dark grips" />
+                </WrapPanel>
+
+                <Border Style="{StaticResource InsetSurfaceStyle}" Margin="0,12,0,0" Padding="12">
+                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

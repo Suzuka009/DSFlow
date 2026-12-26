@@ -2,37 +2,61 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DualSenseFlow.Core.Drivers;
+using DualSenseFlow.Core.Ipc;
 using DualSenseFlow.Core.Models;
 using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
 
-public sealed partial class EmulationModeCardItem : ObservableObject
+public sealed partial class PlayerEmulationRowItem : ObservableObject
 {
-    public VirtualControllerMode Mode { get; }
-    public string Title { get; }
-    public string Subtitle { get; }
-    public string Description { get; }
-    public string SelectLabel { get; }
+    private readonly Action<int, EmulationTargetMode> _onTargetChanged;
+    private bool _syncing;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ButtonLabel))]
-    private bool _isSelected;
+    public int SlotNumber { get; }
+    public string SlotBadge => $"P{SlotNumber}";
 
-    public string ButtonLabel => IsSelected ? "Active" : SelectLabel;
+    [ObservableProperty] private bool _isConnected;
+    [ObservableProperty] private string _controllerName = "Empty Slot";
+    [ObservableProperty] private string _familyLabel = "—";
+    [ObservableProperty] private EmulationTargetMode _selectedTarget = EmulationTargetMode.Off;
 
-    public EmulationModeCardItem(
-        VirtualControllerMode mode,
-        string title,
-        string subtitle,
-        string description,
-        string selectLabel)
+    public IReadOnlyList<EmulationTargetDescriptor> AllTargets { get; } = ControllerCatalog.AllEmulationTargets;
+
+    public EmulationTargetDescriptor SelectedDescriptor
     {
-        Mode = mode;
-        Title = title;
-        Subtitle = subtitle;
-        Description = description;
-        SelectLabel = selectLabel;
+        get => ControllerCatalog.GetDescriptor(SelectedTarget);
+        set
+        {
+            if (value is null || SelectedTarget == value.Mode) return;
+            SelectedTarget = value.Mode;
+            if (!_syncing)
+                _onTargetChanged(SlotNumber, value.Mode);
+        }
+    }
+
+    public PlayerEmulationRowItem(int slotNumber, Action<int, EmulationTargetMode> onTargetChanged)
+    {
+        SlotNumber = slotNumber;
+        _onTargetChanged = onTargetChanged;
+    }
+
+    public void UpdateFromSnapshot(PlayerSlotSnapshotDto dto)
+    {
+        _syncing = true;
+        try
+        {
+            IsConnected = dto.IsConnected;
+            ControllerName = dto.IsConnected ? dto.ControllerName : "Empty Slot — Connect any controller";
+            FamilyLabel = dto.IsConnected ? dto.Family.ToString() : "—";
+            SelectedTarget = dto.IsConnected ? dto.EmulationTarget : EmulationTargetMode.Off;
+            OnPropertyChanged(nameof(SelectedDescriptor));
+        }
+        finally
+        {
+            _syncing = false;
+        }
     }
 }
 
@@ -41,35 +65,40 @@ public sealed partial class EmulationViewModel : ObservableObject
     private readonly IpcClientService _ipc;
     private bool _isLoading;
 
-    public ObservableCollection<EmulationModeCardItem> ModeCards { get; }
+    public IReadOnlyList<EmulationTargetDescriptor> PlayStationTargets { get; } = ControllerCatalog.PlayStationTargets;
+    public IReadOnlyList<EmulationTargetDescriptor> XboxTargets { get; } = ControllerCatalog.XboxTargets;
+    public IReadOnlyList<EmulationTargetDescriptor> NintendoSwitchTargets { get; } = ControllerCatalog.NintendoSwitchTargets;
+
+    public ObservableCollection<PlayerEmulationRowItem> PlayerRows { get; } = [];
 
     [ObservableProperty] private bool _isViGEmInstalled;
     [ObservableProperty] private string _driverStatusMessage = string.Empty;
-    [ObservableProperty] private VirtualControllerMode _selectedMode = VirtualControllerMode.Xbox360;
-    [ObservableProperty] private string _activeTargetText = "Off";
+    [ObservableProperty] private bool _isInstallingViGEm;
+    [ObservableProperty] private double _viGEmInstallProgress;
+
+    [ObservableProperty] private EmulationTargetMode _activeTarget = EmulationTargetMode.Off;
+    [ObservableProperty] private string _activeTargetBadge = "OFF";
+    [ObservableProperty] private string _activeTargetText = "Off — Connect a controller";
+    [ObservableProperty] private bool _isOffActive = true;
+    [ObservableProperty] private bool _isPlayStationActive;
+    [ObservableProperty] private bool _isXboxActive;
+    [ObservableProperty] private bool _isSwitchActive;
+
+    [ObservableProperty] private EmulationTargetDescriptor? _selectedPlayStationTarget;
+    [ObservableProperty] private EmulationTargetDescriptor? _selectedXboxTarget;
+    [ObservableProperty] private EmulationTargetDescriptor? _selectedSwitchTarget;
+
+    [ObservableProperty] private bool _autoSelectEmulationTarget = true;
     [ObservableProperty] private bool _forwardEmulatedRumble = true;
+    [ObservableProperty] private int _activePlayerSlot = 1;
 
     public EmulationViewModel(IpcClientService ipc)
     {
         _ipc = ipc;
-        ModeCards =
-        [
-            new(VirtualControllerMode.Off,
-                "Off",
-                "Native DualSense Only",
-                "No virtual controller attached. Ideal for titles with built-in native DualSense support.",
-                "Select Off"),
-            new(VirtualControllerMode.Xbox360,
-                "Xbox 360",
-                "XInput Compatibility",
-                "Universal compatibility across PC games, Xbox Game Pass, and older titles over USB & Bluetooth.",
-                "Select Xbox 360"),
-            new(VirtualControllerMode.DualShock4,
-                "DualShock 4",
-                "PlayStation Prompts",
-                "Displays PlayStation button icons in supported PC games while preserving touchpad click & rumble.",
-                "Select DualShock 4")
-        ];
+        for (int i = 1; i <= 4; i++)
+        {
+            PlayerRows.Add(new PlayerEmulationRowItem(i, OnPlayerRowTargetChanged));
+        }
 
         LoadFromActiveProfile();
         RefreshDriverStatus();
@@ -80,9 +109,8 @@ public sealed partial class EmulationViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            SelectedMode = _ipc.ActiveProfile.EmulationMode;
+            AutoSelectEmulationTarget = _ipc.Settings.AutoSelectEmulationTarget;
             ForwardEmulatedRumble = _ipc.ActiveProfile.Haptics.ForwardEmulatedRumble;
-            SyncCardSelectionStates(SelectedMode);
             RefreshDriverStatus();
         }
         finally
@@ -91,52 +119,112 @@ public sealed partial class EmulationViewModel : ObservableObject
         }
     }
 
-    partial void OnSelectedModeChanged(VirtualControllerMode value)
-    {
-        SyncCardSelectionStates(value);
-    }
-
-    private void SyncCardSelectionStates(VirtualControllerMode activeMode)
-    {
-        foreach (var card in ModeCards)
-        {
-            card.IsSelected = card.Mode == activeMode;
-        }
-    }
-
     public void RefreshDriverStatus()
     {
         var t = _ipc.Telemetry;
         IsViGEmInstalled = t.ViGEmDriverInstalled;
         DriverStatusMessage = t.ViGEmDriverMessage;
+        ActivePlayerSlot = t.SelectedPlayerSlot;
 
-        var profileMode = _ipc.ActiveProfile.EmulationMode;
-        if (SelectedMode != profileMode)
+        var vigemDrv = t.Drivers?.FirstOrDefault(d => string.Equals(d.Id, DriverCatalog.ViGEmBusId, StringComparison.OrdinalIgnoreCase));
+        if (vigemDrv is not null)
         {
-            SelectedMode = profileMode;
+            IsInstallingViGEm = vigemDrv.IsInstalling;
+            ViGEmInstallProgress = vigemDrv.ProgressPercent;
+            if (vigemDrv.IsInstalling)
+                DriverStatusMessage = vigemDrv.StatusMessage;
         }
-        SyncCardSelectionStates(SelectedMode);
 
-        ActiveTargetText = t.ViGEmActiveMode switch
-        {
-            VirtualControllerMode.Xbox360 => "Virtual Xbox 360 Controller Active",
-            VirtualControllerMode.DualShock4 => "Virtual DualShock 4 Controller Active",
-            _ => SelectedMode == VirtualControllerMode.Off
-                ? "Emulation Disabled (Native DualSense Only)"
+        // Strict auto-Off when no controller is connected (no ghost virtual controller)
+        var effectiveTarget = t.Connection.IsConnected ? t.ActiveEmulationTarget : EmulationTargetMode.Off;
+        SyncGroupDropdowns(effectiveTarget);
+
+        var desc = ControllerCatalog.GetDescriptor(effectiveTarget);
+        ActiveTargetBadge = desc.ShortBadge;
+        ActiveTargetText = !t.Connection.IsConnected
+            ? "Off — No physical controller connected (zero ghost virtual pads)"
+            : effectiveTarget == EmulationTargetMode.Off
+                ? $"Player {ActivePlayerSlot}: Native Hardware Only (Virtual Emulation Off)"
                 : IsViGEmInstalled
-                    ? $"Standby ({SelectedMode}) — Connect DualSense to attach virtual pad"
-                    : "Waiting for ViGEmBus Driver Installation"
-        };
+                    ? $"Player {ActivePlayerSlot}: Active as {desc.DisplayName}"
+                    : $"Waiting for ViGEmBus driver to activate {desc.DisplayName}";
+
+        if (t.Players is not null)
+        {
+            foreach (var row in PlayerRows)
+            {
+                var snap = t.Players.FirstOrDefault(p => p.SlotNumber == row.SlotNumber);
+                if (snap is not null)
+                    row.UpdateFromSnapshot(snap);
+            }
+        }
+    }
+
+    private void SyncGroupDropdowns(EmulationTargetMode target)
+    {
+        bool prev = _isLoading;
+        _isLoading = true;
+        try
+        {
+            ActiveTarget = target;
+            var desc = ControllerCatalog.GetDescriptor(target);
+            IsOffActive = target == EmulationTargetMode.Off;
+            IsPlayStationActive = desc.Group == ControllerFamily.PlayStation;
+            IsXboxActive = desc.Group == ControllerFamily.Xbox;
+            IsSwitchActive = desc.Group == ControllerFamily.NintendoSwitch;
+
+            SelectedPlayStationTarget = IsPlayStationActive ? desc : null;
+            SelectedXboxTarget = IsXboxActive ? desc : null;
+            SelectedSwitchTarget = IsSwitchActive ? desc : null;
+        }
+        finally
+        {
+            _isLoading = prev;
+        }
+    }
+
+    partial void OnSelectedPlayStationTargetChanged(EmulationTargetDescriptor? value)
+    {
+        if (_isLoading || value is null) return;
+        ApplyTargetToActiveSlot(value.Mode);
+    }
+
+    partial void OnSelectedXboxTargetChanged(EmulationTargetDescriptor? value)
+    {
+        if (_isLoading || value is null) return;
+        ApplyTargetToActiveSlot(value.Mode);
+    }
+
+    partial void OnSelectedSwitchTargetChanged(EmulationTargetDescriptor? value)
+    {
+        if (_isLoading || value is null) return;
+        ApplyTargetToActiveSlot(value.Mode);
     }
 
     [RelayCommand]
-    private void SelectEmulationMode(VirtualControllerMode mode)
+    private void SelectOff()
     {
-        SelectedMode = mode;
-        SyncCardSelectionStates(mode);
-        _ipc.ActiveProfile.EmulationMode = mode;
-        _ipc.PushActiveProfile();
+        ApplyTargetToActiveSlot(EmulationTargetMode.Off);
+    }
+
+    private void ApplyTargetToActiveSlot(EmulationTargetMode mode)
+    {
+        SyncGroupDropdowns(mode);
+        _ipc.SetSlotEmulationTarget(ActivePlayerSlot, mode);
         RefreshDriverStatus();
+    }
+
+    private void OnPlayerRowTargetChanged(int slotNumber, EmulationTargetMode mode)
+    {
+        _ipc.SetSlotEmulationTarget(slotNumber, mode);
+        RefreshDriverStatus();
+    }
+
+    partial void OnAutoSelectEmulationTargetChanged(bool value)
+    {
+        if (_isLoading) return;
+        _ipc.Settings.AutoSelectEmulationTarget = value;
+        _ipc.PushAppSettings();
     }
 
     partial void OnForwardEmulatedRumbleChanged(bool value)
@@ -144,6 +232,16 @@ public sealed partial class EmulationViewModel : ObservableObject
         if (_isLoading) return;
         _ipc.ActiveProfile.Haptics.ForwardEmulatedRumble = value;
         _ipc.PushActiveProfile();
+    }
+
+    [RelayCommand]
+    private void InstallViGEmBusAuto()
+    {
+        if (IsInstallingViGEm) return;
+        IsInstallingViGEm = true;
+        ViGEmInstallProgress = 10;
+        DriverStatusMessage = "Downloading ViGEmBus driver...";
+        _ipc.InstallDriver(DriverCatalog.ViGEmBusId);
     }
 
     [RelayCommand]

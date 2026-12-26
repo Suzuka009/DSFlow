@@ -11,16 +11,18 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="Dashboard" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Live DualSense telemetry, input visualizer, stick deadzones, and quick controls."
+                <TextBlock Text="Auto-detected 1:1 controller visualizer, multi-player slot telemetry, stick deadzones, and quick actions."
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Toggle RGB Pause"
                         Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Pause or resume continuous RGB lightbar animation without altering triggers or rumble"
                         Command="{Binding ToggleRgbPauseCommand}"
                         Margin="0,0,8,0" />
-                <Button Content="Scan Controller"
+                <Button Content="Scan Controllers"
                         Style="{StaticResource PrimaryActionButtonStyle}"
+                        ToolTip="Immediately rescan USB and Bluetooth HID buses for PlayStation, Xbox, and Nintendo Switch controllers"
                         Command="{Binding RescanControllerCommand}" />
             </StackPanel>
         </Grid>
@@ -54,14 +56,14 @@
                         <TextBlock Text="{Binding RgbStatusText}" FontSize="14" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <TextBlock Text="Flag-isolated non-blocking LED stream" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="Flag-isolated zero-latency LED stream" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource SectionCardStyle}" Padding="16">
                 <StackPanel>
                     <TextBlock Text="EMULATION &amp; POLLING" Style="{StaticResource EyebrowLabelStyle}" />
-                    <TextBlock Text="{Binding EmulationStatusText}" FontSize="14.5" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding EmulationStatusText}" FontSize="14" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,7,0,3" TextTrimming="CharacterEllipsis" />
                     <TextBlock Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis">
                         <Run Text="{Binding PollingRateHz, StringFormat='{}{0:0.0} Hz'}" />
@@ -72,7 +74,7 @@
             </Border>
         </UniformGrid>
 
-        <!-- Live Interactive Controller Visualizer Card -->
+        <!-- Dynamic 1:1 Interactive Controller Visualizer Card -->
         <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
             <StackPanel>
                 <Grid Margin="0,0,0,10">
@@ -81,11 +83,12 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="Live DualSense Input Visualizer" Style="{StaticResource CardHeaderStyle}" />
-                        <TextBlock Text="Real-time analog sticks, radial deadzone rings, triggers, dual touchpad contacts, player LEDs, and active lightbar."
+                        <TextBlock Text="{Binding VisualizerHeading}" Style="{StaticResource CardHeaderStyle}" />
+                        <TextBlock Text="Automatically adapts its 1:1 silhouette, button layout, physical colors, and telemetry to the connected controller."
                                    Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
                     </StackPanel>
-                    <Border Grid.Column="1" Style="{StaticResource InsetSurfaceStyle}" Padding="11,6" VerticalAlignment="Center">
+                    <Border Grid.Column="1" Style="{StaticResource InsetSurfaceStyle}" Padding="11,6" VerticalAlignment="Center"
+                            ToolTip="Live HID packets received (RX) and transmitted (TX) without throttling">
                         <TextBlock FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}">
                             <Run Text="RX " />
                             <Run Text="{Binding PacketsReceived}" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -96,6 +99,9 @@
                 </Grid>
 
                 <controls:DualSenseVisualizerControl Height="285"
+                                                     HardwareType="{Binding HardwareType}"
+                                                     SwitchColors="{Binding SwitchColors}"
+                                                     AssignedPlayerSlot="{Binding AssignedPlayerSlot}"
                                                      InputState="{Binding LiveInput}"
                                                      LightbarColor="{Binding LiveLightbarColor}"
                                                      LeftDeadzone="{Binding LeftDeadzone}"
@@ -112,7 +118,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Analog Stick Coordinates & Radial Deadzones -->
+        <!-- Analog Stick Coordinates & Inline Editable Radial Deadzones -->
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -130,10 +136,12 @@
                     </Grid>
                     <Grid Margin="0,2,0,6">
                         <TextBlock Text="Radial Inner Deadzone" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBlock Text="{Binding LeftDeadzone, StringFormat='{}{0:P0}'}" HorizontalAlignment="Right"
-                                   FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <controls:EditableNumericReadout Value="{Binding LeftDeadzone, Mode=TwoWay}"
+                                                         Minimum="0.0" Maximum="0.40"
+                                                         DisplayMultiplier="100" FormatString="0" Suffix="%" />
                     </Grid>
                     <Slider Minimum="0.0" Maximum="0.40" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                            ToolTip="Adjust Left Stick radial inner deadzone to eliminate resting stick drift"
                             Value="{Binding LeftDeadzone, Mode=TwoWay}" />
                 </StackPanel>
             </Border>
@@ -148,10 +156,12 @@
                     </Grid>
                     <Grid Margin="0,2,0,6">
                         <TextBlock Text="Radial Inner Deadzone" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBlock Text="{Binding RightDeadzone, StringFormat='{}{0:P0}'}" HorizontalAlignment="Right"
-                                   FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <controls:EditableNumericReadout Value="{Binding RightDeadzone, Mode=TwoWay}"
+                                                         Minimum="0.0" Maximum="0.40"
+                                                         DisplayMultiplier="100" FormatString="0" Suffix="%" />
                     </Grid>
                     <Slider Minimum="0.0" Maximum="0.40" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                            ToolTip="Adjust Right Stick radial inner deadzone to eliminate resting stick drift"
                             Value="{Binding RightDeadzone, Mode=TwoWay}" />
                 </StackPanel>
             </Border>

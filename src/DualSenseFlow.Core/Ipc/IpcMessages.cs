@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DualSenseFlow.Core.Drivers;
 using DualSenseFlow.Core.Hid;
 using DualSenseFlow.Core.Lighting;
 using DualSenseFlow.Core.Models;
+using DualSenseFlow.Core.Packs;
 using DualSenseFlow.Core.Updates;
 
 namespace DualSenseFlow.Core.Ipc;
@@ -26,11 +28,31 @@ public sealed record ConnectionSnapshotDto(
     string DevicePath,
     string MacAddress,
     int MaxInputReportLength,
-    int MaxOutputReportLength)
+    int MaxOutputReportLength,
+    ControllerHardwareType HardwareType = ControllerHardwareType.None,
+    ControllerFamily Family = ControllerFamily.Unknown,
+    int AssignedPlayerSlot = 0)
 {
     public static ConnectionSnapshotDto Disconnected => new(
-        false, ConnectionType.Disconnected, 0, "No Controller", string.Empty, string.Empty, 0, 0);
+        false, ConnectionType.Disconnected, 0, "No Controller", string.Empty, string.Empty, 0, 0,
+        ControllerHardwareType.None, ControllerFamily.Unknown, 0);
 }
+
+public sealed record PlayerSlotSnapshotDto(
+    int SlotNumber,
+    bool IsConnected,
+    string DeviceId,
+    ControllerHardwareType HardwareType,
+    ControllerFamily Family,
+    string ControllerName,
+    ConnectionType ConnectionType,
+    int BatteryPercent,
+    BatteryChargingState ChargingState,
+    string ProfileId,
+    EmulationTargetMode EmulationTarget,
+    VirtualControllerMode ActiveVirtualTarget,
+    ControllerCapabilities Capabilities,
+    SwitchControllerColors? SwitchColors);
 
 public sealed record TelemetrySnapshotDto(
     ConnectionSnapshotDto Connection,
@@ -46,7 +68,14 @@ public sealed record TelemetrySnapshotDto(
     bool IsGyroAimActive,
     bool IsCalibratingGyro,
     string ActiveProfileId,
-    UpdateStatusSnapshot UpdateStatus);
+    UpdateStatusSnapshot UpdateStatus,
+    List<PlayerSlotSnapshotDto>? Players = null,
+    int SelectedPlayerSlot = 1,
+    EmulationTargetMode ActiveEmulationTarget = EmulationTargetMode.Off,
+    List<ControllerPackStatusDto>? Packs = null,
+    List<DriverStatusDto>? Drivers = null,
+    string? PendingPackPromptId = null,
+    string? MissingDriverAlertId = null);
 
 public sealed record FullDaemonSnapshotDto(
     TelemetrySnapshotDto Telemetry,
