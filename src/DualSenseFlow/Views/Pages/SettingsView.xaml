@@ -290,7 +290,7 @@
         <Border Style="{StaticResource SectionCardStyle}">
             <StackPanel>
                 <TextBlock Text="About DualSenseFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                <TextBlock Text="DualSenseFlow v1.1.2  •  Native .NET 8 WPF  •  USB (0x02) &amp; Bluetooth (0x31 + CRC-32 0xA2) HID Engine"
+                <TextBlock Text="DualSenseFlow v1.1.3  •  Native .NET 8 WPF  •  USB (0x02) &amp; Bluetooth (0x31 + CRC-32 0xA2) HID Engine"
                            Style="{StaticResource FieldLabelStyle}" />
                 <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
                     <Run Text="Profiles &amp; Config Path: " />

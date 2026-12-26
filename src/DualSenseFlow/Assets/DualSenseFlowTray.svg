@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Transparent background tray mark: bold crisp white geometric touchpad + flanked lightbar slits -->
+  <path d="M 64 62 L 192 62 L 172 194 L 84 194 Z"
+        fill="none" stroke="#F4F6FA" stroke-width="20" stroke-linejoin="round" />
+  <path d="M 26 66 L 44 66 L 62 184 L 46 184 Z" fill="#F4F6FA" />
+  <path d="M 230 66 L 212 66 L 194 184 L 210 184 Z" fill="#F4F6FA" />
+</svg>

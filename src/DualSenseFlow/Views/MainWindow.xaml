@@ -59,12 +59,18 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Minimalist Monochrome Controller Emblem + Wordmark -->
+                <!-- Minimalist Geometric Touchpad & Lightbar Brand Mark + Wordmark -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                     <Viewbox Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <Path Data="{StaticResource IconController}"
-                              Fill="{DynamicResource TextPrimaryBrush}"
-                              Stretch="Uniform" />
+                        <Canvas Width="24" Height="24">
+                            <Path Data="{StaticResource IconTouchpadMark}"
+                                  Fill="{DynamicResource CardElevatedBrush}"
+                                  Stroke="{DynamicResource TextSecondaryBrush}"
+                                  StrokeThickness="1.3"
+                                  StrokeLineJoin="Round" />
+                            <Path Data="{StaticResource IconLightbarSlits}"
+                                  Fill="{DynamicResource TextPrimaryBrush}" />
+                        </Canvas>
                     </Viewbox>
                     <TextBlock Text="DualSenseFlow"
                                FontSize="12.5"
@@ -78,7 +84,7 @@
                             Padding="5,1"
                             Margin="8,0,0,0"
                             VerticalAlignment="Center">
-                        <TextBlock Text="v1.1"
+                        <TextBlock Text="v1.1.3"
                                    FontSize="9.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextMutedBrush}" />
