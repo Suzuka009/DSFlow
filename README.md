@@ -64,8 +64,9 @@ dotnet publish src\DualSenseFlow\DualSenseFlow.csproj -c Release -r win-x64 --se
 ## Virtual Controller Prerequisite (Optional)
 To use **Xbox 360** or **DualShock 4** virtual controller emulation, install the [ViGEmBus Driver](https://github.com/nefarius/ViGEmBus/releases). DualSenseFlow automatically detects ViGEmBus and operates all native features (RGB, Triggers, Touchpad, Gyro, Diagnostics) without it.
 
-## Contributors
+## Contributors / Credits
 
-- **[@Suzuka009](https://github.com/Suzuka009)** — Creator, Product Direction & Testing
-- **Antigravity** — AI Architecture, Implementation & UI/UX Engineering
+- **[@Suzuka009](https://github.com/Suzuka009)** — Creator
+- **Antigravity / Gemini** — AI Co-Developer
+
 
