@@ -2,6 +2,8 @@
 
 A lightweight, native Windows desktop application (similar to DSX / DualSenseX) for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
+> **Download Latest Release**: [DualSenseFlow.exe (v1.1.2, Windows x64 Standalone)](https://github.com/Suzuka009/DualSenseFlow/releases/latest/download/DualSenseFlow.exe)
+
 ## What's New in v1.1.0
 
 - **Eye-Comfort Theme System & Subtle Accents**: Instant, restart-free dynamic theme switching in **Settings & Tray → Appearance & Themes** across 4 curated palettes (**Stealth OLED** default, **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light**) plus 4 refined accents (**Monochrome Silver** default, **Ice Blue**, **Muted Emerald**, and **Warm Amber**).
