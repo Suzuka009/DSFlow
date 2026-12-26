@@ -17,7 +17,7 @@ public enum AppAccentId
 }
 
 /// <summary>
-/// Application-wide persistent preferences stored in %LocalAppData%\DualSenseFlow\settings.json.
+/// Application-wide persistent preferences stored in %LocalAppData%\DSFlow\settings.json.
 /// </summary>
 public sealed class AppSettings
 {

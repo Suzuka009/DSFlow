@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.1.2)'
+        description: 'Release tag to publish (e.g. v1.2.0)'
         required: true
-        default: 'v1.1.2'
+        default: 'v1.2.0'
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build & Attach DualSenseFlow.exe (win-x64)
+    name: Build & Attach DSFlow.exe (win-x64)
     runs-on: windows-latest
 
     steps:
@@ -32,7 +32,7 @@ jobs:
         shell: pwsh
         run: dotnet test DualSenseFlow.sln -c Release --verbosity minimal
 
-      - name: Publish strict single-file DualSenseFlow.exe
+      - name: Publish strict single-file DSFlow.exe
         shell: pwsh
         run: |
           if (Test-Path dist) { Remove-Item -Recurse -Force dist }
@@ -49,18 +49,18 @@ jobs:
             -o dist
 
           $files = Get-ChildItem -Path dist -Force
-          if ($files.Count -ne 1 -or $files[0].Name -ne 'DualSenseFlow.exe') {
-            Write-Error "Expected strictly 1 file (DualSenseFlow.exe) in dist/, found: $($files.Name -join ', ')"
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'DSFlow.exe') {
+            Write-Error "Expected strictly 1 file (DSFlow.exe) in dist/, found: $($files.Name -join ', ')"
             exit 1
           }
 
-          $hash = (Get-FileHash -Path dist/DualSenseFlow.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hash = (Get-FileHash -Path dist/DSFlow.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           $sizeMb = [math]::Round($files[0].Length / 1MB, 1)
           echo "EXE_SHA256=$hash" >> $env:GITHUB_ENV
           echo "EXE_SIZE_MB=$sizeMb" >> $env:GITHUB_ENV
-          Write-Host "Verified dist/DualSenseFlow.exe ($sizeMb MB, SHA-256: $hash)"
+          Write-Host "Verified dist/DSFlow.exe ($sizeMb MB, SHA-256: $hash)"
 
-      - name: Create or update GitHub Release with DualSenseFlow.exe
+      - name: Create or update GitHub Release with DSFlow.exe
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,21 +72,21 @@ jobs:
           }
 
           $notes = @"
-          ### DualSenseFlow $tag (Standalone Windows x64)
+          ### DSFlow $tag (Standalone Windows x64)
 
-          - **Strict Single-File Executable**: Self-contained ``DualSenseFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
-          - **Clean AppData Storage**: All settings and JSON profiles are stored strictly in ``%LocalAppData%\DualSenseFlow`` — zero files created next to ``DualSenseFlow.exe``.
+          - **Rebranded to DSFlow**: Clean short name (`DSFlow.exe`) across window title bar, System Tray, notifications, and About screen.
+          - **Strict Single-File Executable**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
+          - **Automatic AppData & Startup Migration**: Stores all settings and JSON profiles strictly in ``%LocalAppData%\DSFlow`` (auto-migrating any previous ``%LocalAppData%\DualSenseFlow`` data on first launch) and cleans up legacy ``DualSenseFlow`` Windows startup registry entries.
           - **Eye-Comfort Themes & Subtle Accents**: Stealth OLED (default), Obsidian Slate, Brushed Graphite, and Porcelain Light, plus Monochrome Silver, Ice Blue, Muted Emerald, and Warm Amber accents.
-          - **Minimalist Monochrome App & Tray Icons**: Crisp monochrome silver-on-obsidian app icon and dark/light taskbar-legible tray glyph.
-          - **Emulation (ViGEm) Card Selection Fix**: Dynamic card highlighting for Off, Xbox 360, and DualShock 4 modes.
+          - **Full DualSense Features**: USB-C & Bluetooth HID (with `0xA2`-seeded CRC-32), Continuous HSV RGB Rainbow Cycle (default), independent Adaptive Triggers, ViGEm Xbox 360 / DS4 emulation, Touchpad mouse, and 6-axis Gyro aiming.
 
-          **SHA-256 (`DualSenseFlow.exe`)**: ``${{ env.EXE_SHA256 }}``
+          **SHA-256 (`DSFlow.exe`)**: ``${{ env.EXE_SHA256 }}``
           "@
 
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/DualSenseFlow.exe --clobber
-            gh release edit $tag --title "DualSenseFlow $tag" --notes $notes
+            gh release upload $tag dist/DSFlow.exe --clobber
+            gh release edit $tag --title "DSFlow $tag" --notes $notes
           } else {
-            gh release create $tag dist/DualSenseFlow.exe --title "DualSenseFlow $tag" --notes $notes
+            gh release create $tag dist/DSFlow.exe --title "DSFlow $tag" --notes $notes
           }

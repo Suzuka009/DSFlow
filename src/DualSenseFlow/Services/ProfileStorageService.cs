@@ -8,8 +8,9 @@ namespace DualSenseFlow.Services;
 
 /// <summary>
 /// Persists JSON controller profiles and application settings strictly under
-/// %LocalAppData%\DualSenseFlow (Environment.SpecialFolder.LocalApplicationData).
-/// Never writes any files or folders next to DualSenseFlow.exe.
+/// %LocalAppData%\DSFlow (Environment.SpecialFolder.LocalApplicationData).
+/// Automatically migrates legacy %LocalAppData%\DualSenseFlow data on first launch.
+/// Never writes any files or folders next to DSFlow.exe.
 /// Seeds curated built-in profiles on first run with "Default (Rainbow Flow)" active.
 /// </summary>
 public sealed class ProfileStorageService
@@ -36,10 +37,19 @@ public sealed class ProfileStorageService
 
     public static string DefaultDataDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "DSFlow");
+
+    public static string LegacyDataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "DualSenseFlow");
 
     public ProfileStorageService(string? overrideBaseDirectory = null)
     {
+        if (overrideBaseDirectory is null)
+        {
+            MigrateLegacyDataDirectoryIfNeeded(LegacyDataDirectory, DefaultDataDirectory);
+        }
+
         _baseDirectory = overrideBaseDirectory ?? DefaultDataDirectory;
         _profilesDirectory = Path.Combine(_baseDirectory, "profiles");
         _settingsFilePath = Path.Combine(_baseDirectory, "settings.json");
@@ -243,6 +253,41 @@ public sealed class ProfileStorageService
         catch
         {
             // Ignore transient IO failures
+        }
+    }
+
+    private static void MigrateLegacyDataDirectoryIfNeeded(string legacyDir, string targetDir)
+    {
+        try
+        {
+            if (Directory.Exists(targetDir) || !Directory.Exists(legacyDir))
+                return;
+
+            CopyDirectoryRecursive(legacyDir, targetDir);
+        }
+        catch
+        {
+            // Never fail app startup if legacy migration encounters a locked file
+        }
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string destDir)
+    {
+        Directory.CreateDirectory(destDir);
+
+        foreach (string file in Directory.GetFiles(sourceDir))
+        {
+            string destFile = Path.Combine(destDir, Path.GetFileName(file));
+            if (!File.Exists(destFile))
+            {
+                File.Copy(file, destFile, overwrite: false);
+            }
+        }
+
+        foreach (string subDir in Directory.GetDirectories(sourceDir))
+        {
+            string destSubDir = Path.Combine(destDir, Path.GetFileName(subDir));
+            CopyDirectoryRecursive(subDir, destSubDir);
         }
     }
 }

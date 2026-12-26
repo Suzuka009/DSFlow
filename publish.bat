@@ -1,6 +1,6 @@
 @echo off
 setlocal
-echo Publishing DualSenseFlow standalone single-file Windows executable (win-x64)...
+echo Publishing DSFlow standalone single-file Windows executable (win-x64)...
 if exist dist rmdir /s /q dist
 dotnet publish src\DualSenseFlow\DualSenseFlow.csproj ^
   -c Release ^
@@ -20,6 +20,6 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo Done! Output: dist\DualSenseFlow.exe
-echo Run with "dist\DualSenseFlow.exe --minimized" to boot silently in the System Tray.
+echo Done! Output: dist\DSFlow.exe
+echo Run with "dist\DSFlow.exe --minimized" to boot silently in the System Tray.
 endlocal

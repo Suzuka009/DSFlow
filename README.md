@@ -1,15 +1,16 @@
-# DualSenseFlow
+# DSFlow
 
-A lightweight, native Windows desktop application (similar to DSX / DualSenseX) for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
+*Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DualSenseFlow.exe (v1.1.2, Windows x64 Standalone)](https://github.com/Suzuka009/DualSenseFlow/releases/latest/download/DualSenseFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.2.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
 
-## What's New in v1.1.0
+## What's New in v1.2.0
 
-- **Eye-Comfort Theme System & Subtle Accents**: Instant, restart-free dynamic theme switching in **Settings & Tray → Appearance & Themes** across 4 curated palettes (**Stealth OLED** default, **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light**) plus 4 refined accents (**Monochrome Silver** default, **Ice Blue**, **Muted Emerald**, and **Warm Amber**).
-- **Minimalist Monochrome App & Tray Icon**: Redesigned multi-resolution (`16×16` to `256×256`) monochrome silver-on-obsidian DualSense app icon plus a dedicated monochrome System Tray glyph legible on both dark and light Windows taskbars.
-- **Luxury Hardware-Grade UI Overhaul**: Cohesive custom chrome title bar, uniform monochrome SVG/Path vector icons, `Segoe UI Variable` typography, theme-aware live controller visualizer, and balanced spacing.
-- **Emulation (ViGEm) Card Selection Fix**: Removed hardcoded highlight styling on the Xbox 360 card; all 3 mode cards (`Off`, `Xbox 360`, `DualShock 4`) now bind dynamically to the active emulation mode with clear **ACTIVE** badges and immediate updates on click, startup, and profile switching.
+- **Rebranded to DSFlow**: Standalone single-file executable (`DSFlow.exe`), refreshed title bar, System Tray, and About copy.
+- **Seamless AppData & Startup Migration**: Stores all settings and profiles strictly in `%LocalAppData%\DSFlow` (auto-migrating existing `%LocalAppData%\DualSenseFlow` data on first run) and replaces any legacy `DualSenseFlow` Windows Startup registry entry with `DSFlow`.
+- **Eye-Comfort Themes & Subtle Accents**: Instant, restart-free dynamic theme switching in **Settings & Tray → Appearance & Themes** across 4 curated palettes (**Stealth OLED** default, **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light**) plus 4 refined accents (**Monochrome Silver** default, **Ice Blue**, **Muted Emerald**, and **Warm Amber**).
+- **Minimalist Monochrome App Icon**: Metallic monochrome DualSense squircle icon embedded across `.exe`, window chrome, taskbar, and System Tray.
+- **Emulation (ViGEm) Card Selection**: Dynamic card highlighting across `Off`, `Xbox 360`, and `DualShock 4` modes.
 
 ## Core Features
 
@@ -26,10 +27,9 @@ A lightweight, native Windows desktop application (similar to DSX / DualSenseX) 
 - **Haptics & Rumble**: Live Left/Right motor test sliders, pulse test, master intensity scaling, improved rumble support, and game rumble passthrough from ViGEm.
 - **Touchpad as Mouse & 6-Axis Gyroscope**: Cursor movement, tap/click, two-finger right-click, right-side click, two-finger scroll, live IMU telemetry, zero-bias calibration, and Gyro-to-Mouse / Gyro-to-Right-Stick aiming (Always On / Hold L2 / Hold L1 / Touchpad).
 - **Virtual Controller Emulation (`Nefarius.ViGEm.Client`)**: Emulate **Xbox 360** or **DualShock 4** over USB & Bluetooth with automatic ViGEmBus driver detection and install link.
-- **Strict Zero-Sidecar Single Executable**: Publishes as a single standalone `DualSenseFlow.exe` with zero loose DLLs or PDBs, storing all runtime settings and JSON profiles strictly in `%LocalAppData%\DualSenseFlow` (never writing files next to the `.exe`).
-- **Profiles & Diagnostics**: JSON profiles stored in `%LocalAppData%\DualSenseFlow\profiles`, live theme-aware vector DualSense controller visualizer with radial deadzones, battery telemetry, and low-battery Windows notifications.
+- **Strict Zero-Sidecar Single Executable**: Publishes as a single standalone `DSFlow.exe` with zero loose DLLs or PDBs, storing all runtime settings and JSON profiles strictly in `%LocalAppData%\DSFlow` (never writing files next to the `.exe`).
 - **Windows Startup & System Tray Integration**:
-  - `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` toggle with `--minimized`.
+  - `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` toggle (`DSFlow`) with `--minimized`.
   - Zero-flash silent startup into the Windows System Tray (no window instantiated until opened).
   - Dark-themed Tray context menu: Battery %, Pause/Resume RGB Cycling, Quick Switch Profile, Quick LED Presets, Open Dashboard, and clean Exit.
 
@@ -37,19 +37,19 @@ A lightweight, native Windows desktop application (similar to DSX / DualSenseX) 
 
 ```powershell
 # Build entire solution
-dotnet build DualSenseFlow.sln
+dotnet build DualSenseFlow.sln -c Release
 
 # Run xUnit test suite
-dotnet test DualSenseFlow.sln
+dotnet test DualSenseFlow.sln -c Release
 ```
 
 ## Publish Standalone `.exe`
 
 ```powershell
 # Self-contained single-file Windows .exe (no .NET runtime required)
-dotnet publish src\DualSenseFlow\DualSenseFlow.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish src\DualSenseFlow\DualSenseFlow.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist
 
-# Or using helper script (outputs to .\dist\DualSenseFlow.exe)
+# Or using helper script (outputs to .\dist\DSFlow.exe)
 .\publish.ps1
 
 # Smaller framework-dependent single-file .exe (~7.6 MB, requires .NET 8 Desktop Runtime)
@@ -58,15 +58,13 @@ dotnet publish src\DualSenseFlow\DualSenseFlow.csproj -c Release -r win-x64 --se
 
 ### Silent Tray Launch Flag
 ```powershell
-.\dist\DualSenseFlow.exe --minimized
+.\dist\DSFlow.exe --minimized
 ```
 
 ## Virtual Controller Prerequisite (Optional)
-To use **Xbox 360** or **DualShock 4** virtual controller emulation, install the [ViGEmBus Driver](https://github.com/nefarius/ViGEmBus/releases). DualSenseFlow automatically detects ViGEmBus and operates all native features (RGB, Triggers, Touchpad, Gyro, Diagnostics) without it.
+To use **Xbox 360** or **DualShock 4** virtual controller emulation, install the [ViGEmBus Driver](https://github.com/nefarius/ViGEmBus/releases). DSFlow automatically detects ViGEmBus and operates all native features (RGB, Triggers, Touchpad, Gyro, Diagnostics) without it.
 
 ## Contributors / Credits
 
 - **[@Suzuka009](https://github.com/Suzuka009)** — Creator
 - **Antigravity / Gemini** — AI Co-Developer
-
-

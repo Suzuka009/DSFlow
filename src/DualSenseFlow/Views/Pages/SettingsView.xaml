@@ -225,7 +225,7 @@
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Close Window to System Tray" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Clicking close (×) keeps DualSenseFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
+                        <TextBlock Text="Clicking close (×) keeps DSFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
                     </StackPanel>
                     <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -289,8 +289,8 @@
         <!-- About Card -->
         <Border Style="{StaticResource SectionCardStyle}">
             <StackPanel>
-                <TextBlock Text="About DualSenseFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                <TextBlock Text="DualSenseFlow v1.1.4  •  Native .NET 8 WPF  •  USB (0x02) &amp; Bluetooth (0x31 + CRC-32 0xA2) HID Engine"
+                <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
+                <TextBlock Text="DSFlow v1.2.0 (DualSenseFlow)  •  Native .NET 8 WPF  •  USB (0x02) &amp; Bluetooth (0x31 + CRC-32 0xA2) HID Engine"
                            Style="{StaticResource FieldLabelStyle}" />
                 <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
                     <Run Text="Profiles &amp; Config Path: " />

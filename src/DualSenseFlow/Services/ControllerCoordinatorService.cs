@@ -56,7 +56,8 @@ public sealed class ControllerCoordinatorService : IDisposable
 
     public void Start()
     {
-        // Sync saved startup preference with Registry state cleanly
+        // Migrate any legacy "DualSenseFlow" startup entry to "DSFlow" and sync state cleanly
+        StartupRegistry.MigrateLegacyEntryIfNeeded();
         Settings.StartWithWindows = StartupRegistry.IsStartWithWindowsEnabled();
 
         // Prime RGB engine with active profile (defaults to Continuous Rainbow Cycle!)

@@ -49,7 +49,7 @@ public sealed class TrayIconService : IDisposable
         _notifyIcon = new WinForms.NotifyIcon
         {
             Icon = _appIcon,
-            Text = "DualSenseFlow — Rainbow RGB Ready",
+            Text = "DSFlow — Rainbow RGB Ready",
             Visible = true,
             ContextMenuStrip = _contextMenu
         };
@@ -92,7 +92,7 @@ public sealed class TrayIconService : IDisposable
             Font = new Font("Segoe UI", 9.5f, System.Drawing.FontStyle.Bold)
         };
 
-        var exitItem = new WinForms.ToolStripMenuItem("Exit DualSenseFlow", null, (_, _) => _exitApplicationAction());
+        var exitItem = new WinForms.ToolStripMenuItem("Exit DSFlow", null, (_, _) => _exitApplicationAction());
 
         menu.Items.Add(_statusHeaderItem);
         menu.Items.Add(new WinForms.ToolStripSeparator());
@@ -199,11 +199,11 @@ public sealed class TrayIconService : IDisposable
             string transport = conn.ConnectionType == ConnectionType.Bluetooth ? "BT" : "USB";
             var input = _coordinator.HidService.LatestInput;
             string rgbState = _coordinator.RgbAnimation.IsPaused ? "RGB Paused" : "RGB Active";
-            text = $"DualSenseFlow • {conn.ControllerName} ({transport}) {input.BatteryPercent}% • {rgbState}";
+            text = $"DSFlow • {conn.ControllerName} ({transport}) {input.BatteryPercent}% • {rgbState}";
         }
         else
         {
-            text = "DualSenseFlow • Waiting for DualSense";
+            text = "DSFlow • Waiting for DualSense";
         }
 
         // WinForms NotifyIcon.Text limit is 63 chars on older shells; keep cleanly under 63
@@ -223,7 +223,7 @@ public sealed class TrayIconService : IDisposable
     private void OnLowBatteryAlert(int batteryPercent)
     {
         ShowBalloon(
-            "DualSense Low Battery",
+            "DSFlow — Low Battery",
             $"Your controller battery is at {batteryPercent}%. Connect via USB to recharge.",
             WinForms.ToolTipIcon.Warning);
     }

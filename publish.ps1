@@ -11,7 +11,7 @@ $selfContainedFlag = if ($FrameworkDependent) { "--no-self-contained" } else { "
 $compress = if ($FrameworkDependent) { "false" } else { "true" }
 $modeLabel = if ($FrameworkDependent) { "framework-dependent" } else { "self-contained standalone" }
 
-Write-Host "Publishing DualSenseFlow ($modeLabel, $Runtime)..." -ForegroundColor Cyan
+Write-Host "Publishing DSFlow ($modeLabel, $Runtime)..." -ForegroundColor Cyan
 
 if (Test-Path $OutputDir) {
     Remove-Item -Recurse -Force $OutputDir
@@ -31,6 +31,6 @@ dotnet publish $project `
 
 Write-Host ""
 Write-Host "Build complete! Executable location:" -ForegroundColor Green
-Write-Host "  $(Resolve-Path (Join-Path $OutputDir 'DualSenseFlow.exe'))" -ForegroundColor White
+Write-Host "  $(Resolve-Path (Join-Path $OutputDir 'DSFlow.exe'))" -ForegroundColor White
 Write-Host ""
-Write-Host "Tip: Launch silently in the System Tray with: DualSenseFlow.exe --minimized" -ForegroundColor DarkGray
+Write-Host "Tip: Launch silently in the System Tray with: DSFlow.exe --minimized" -ForegroundColor DarkGray

@@ -4,7 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:vm="clr-namespace:DualSenseFlow.ViewModels"
                  xmlns:pages="clr-namespace:DualSenseFlow.Views.Pages"
-                 Title="DualSenseFlow"
+                 Title="DSFlow"
                  Icon="pack://application:,,,/Assets/app.ico"
                  FontFamily="{StaticResource UiFontFamily}"
                  Width="1140"
@@ -67,7 +67,7 @@
                            Margin="0,0,9,0"
                            VerticalAlignment="Center"
                            RenderOptions.BitmapScalingMode="HighQuality" />
-                    <TextBlock Text="DualSenseFlow"
+                    <TextBlock Text="DSFlow"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}"
@@ -79,7 +79,7 @@
                             Padding="5,1"
                             Margin="8,0,0,0"
                             VerticalAlignment="Center">
-                        <TextBlock Text="v1.1.4"
+                        <TextBlock Text="v1.2.0"
                                    FontSize="9.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextMutedBrush}" />

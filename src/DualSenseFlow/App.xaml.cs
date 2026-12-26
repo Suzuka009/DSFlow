@@ -9,8 +9,8 @@ namespace DualSenseFlow;
 
 public partial class App : System.Windows.Application
 {
-    private const string SingleInstanceMutexName = @"Local\DualSenseFlow_SingleInstance_Mutex";
-    private const string ActivateEventName = @"Local\DualSenseFlow_ActivateWindow_Event";
+    private const string SingleInstanceMutexName = @"Local\DSFlow_SingleInstance_Mutex";
+    private const string ActivateEventName = @"Local\DSFlow_ActivateWindow_Event";
 
     private Mutex? _instanceMutex;
     private EventWaitHandle? _activateEvent;
