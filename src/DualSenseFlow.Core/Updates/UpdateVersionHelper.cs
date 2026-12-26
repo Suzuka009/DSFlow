@@ -39,9 +39,116 @@ public static class UpdateVersionHelper
     public const string DefaultRepositoryOwner = "Suzuka009";
     public const string DefaultRepositoryName = "DSFlow";
     public const string ExpectedExecutableAssetName = "DSFlow.exe";
+    public const string TempUpdateFolderName = "DSFlow_Update";
+    public const string ApplyScriptFileName = "apply_update.ps1";
 
     public static string LatestReleaseApiUrl =>
         $"https://api.github.com/repos/{DefaultRepositoryOwner}/{DefaultRepositoryName}/releases/latest";
+
+    /// <summary>
+    /// Returns %TEMP%\DSFlow_Update (never inside the user's DSFlow.exe directory).
+    /// </summary>
+    public static string GetTempUpdateDirectory(string tempRoot) =>
+        Path.Combine(tempRoot, TempUpdateFolderName);
+
+    /// <summary>
+    /// Returns %TEMP%\DSFlow_Update\DSFlow.exe.
+    /// </summary>
+    public static string GetStagedExePath(string tempRoot) =>
+        Path.Combine(GetTempUpdateDirectory(tempRoot), ExpectedExecutableAssetName);
+
+    /// <summary>
+    /// Returns %TEMP%\DSFlow_Update\apply_update.ps1.
+    /// </summary>
+    public static string GetApplyScriptPath(string tempRoot) =>
+        Path.Combine(GetTempUpdateDirectory(tempRoot), ApplyScriptFileName);
+
+    /// <summary>
+    /// Builds the hidden PowerShell helper script that waits for all DSFlow PIDs and file locks
+    /// to release, permanently deletes the old executable at TargetExePath (zero .old/.bak leftovers),
+    /// moves the verified staged executable into TargetExePath (preserving exact folder/filename,
+    /// spaces, and Unicode/Arabic paths), relaunches it, and deletes %TEMP%\DSFlow_Update completely.
+    /// </summary>
+    public static string BuildPowerShellUpdateScript() =>
+        """
+        param(
+            [Parameter(Mandatory = $true)][string]$TargetExePath,
+            [Parameter(Mandatory = $true)][string]$StagedExePath,
+            [Parameter(Mandatory = $true)][string]$TempDir,
+            [string]$WaitPids = "",
+            [string]$RelaunchArgs = ""
+        )
+
+        $ErrorActionPreference = 'SilentlyContinue'
+
+        # 1. Wait cleanly for all known DSFlow PIDs (daemon + --ui) to exit (up to 20s)
+        $pidList = @()
+        if (-not [string]::IsNullOrWhiteSpace($WaitPids)) {
+            $pidList = $WaitPids -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ }
+        }
+
+        $deadline = (Get-Date).AddSeconds(20)
+        while ((Get-Date) -lt $deadline) {
+            $stillRunning = $false
+            foreach ($id in $pidList) {
+                if (Get-Process -Id $id -ErrorAction SilentlyContinue) {
+                    $stillRunning = $true
+                    break
+                }
+            }
+            if (-not $stillRunning) {
+                $matching = Get-Process | Where-Object {
+                    try { $_.MainModule.FileName -eq $TargetExePath } catch { $false }
+                }
+                if (-not $matching) { break }
+            }
+            Start-Sleep -Milliseconds 250
+        }
+
+        # 2. Wait until the Windows file lock on TargetExePath is completely released
+        $lockDeadline = (Get-Date).AddSeconds(15)
+        while ((Test-Path -LiteralPath $TargetExePath) -and ((Get-Date) -lt $lockDeadline)) {
+            try {
+                $stream = [System.IO.File]::Open($TargetExePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                $stream.Close()
+                $stream.Dispose()
+                break
+            } catch {
+                Start-Sleep -Milliseconds 250
+            }
+        }
+
+        # 3. Permanently delete old executable (no .old / .bak / duplicate files) and move new binary into exact path
+        if (Test-Path -LiteralPath $StagedExePath) {
+            for ($attempt = 1; $attempt -le 20; $attempt++) {
+                try {
+                    if (Test-Path -LiteralPath $TargetExePath) {
+                        Remove-Item -LiteralPath $TargetExePath -Force -ErrorAction Stop
+                    }
+                    Move-Item -LiteralPath $StagedExePath -Destination $TargetExePath -Force -ErrorAction Stop
+                    break
+                } catch {
+                    Start-Sleep -Milliseconds 300
+                }
+            }
+        }
+
+        # 4. Relaunch updated executable from its exact original path
+        if (Test-Path -LiteralPath $TargetExePath) {
+            $workDir = Split-Path -LiteralPath $TargetExePath -Parent
+            if ([string]::IsNullOrWhiteSpace($RelaunchArgs)) {
+                Start-Process -FilePath $TargetExePath -WorkingDirectory $workDir
+            } else {
+                Start-Process -FilePath $TargetExePath -ArgumentList $RelaunchArgs -WorkingDirectory $workDir
+            }
+        }
+
+        # 5. Clean up %TEMP%\DSFlow_Update\ completely (including this script itself)
+        Start-Sleep -Milliseconds 300
+        if (Test-Path -LiteralPath $TempDir) {
+            Remove-Item -LiteralPath $TempDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        """;
 
     /// <summary>
     /// Parses a version string such as "v1.3.0", "1.3.0", "1.3.0.0", or "v1.3.0-beta.1"

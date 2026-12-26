@@ -132,6 +132,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         LatestVersionText = u.LatestVersion;
         ReleaseNotesSummary = u.ReleaseNotesSummary;
         UpdateStatusMessage = u.StatusMessage;
+
+        if (u.DownloadProgressPercent >= 100 &&
+            u.StatusMessage.StartsWith("Installing update", StringComparison.OrdinalIgnoreCase))
+        {
+            // Release the --ui process lock on DSFlow.exe immediately so apply_update.ps1 can replace it cleanly
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(150).ConfigureAwait(false);
+                if (System.Windows.Application.Current is App app)
+                    app.TerminateUiProcess();
+                else
+                    Environment.Exit(0);
+            });
+        }
     }
 
     private void SyncAppearanceSelection(AppThemeId activeTheme, AppAccentId activeAccent)

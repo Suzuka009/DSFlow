@@ -56,7 +56,7 @@ public sealed class GitHubUpdateService : IDisposable
         }
         catch { /* ignore */ }
 
-        return "v1.3.0";
+        return "v1.3.1";
     }
 
     /// <summary>
@@ -186,8 +186,10 @@ public sealed class GitHubUpdateService : IDisposable
     }
 
     /// <summary>
-    /// Downloads DSFlow.exe into %LocalAppData%\DSFlow\updates\DSFlow.new.exe, verifies its MZ PE header,
-    /// spawns a hidden self-deleting helper script in %TEMP% to swap DSFlow.exe atomically, and triggers clean exit.
+    /// Downloads DSFlow.exe into %TEMP%\DSFlow_Update\DSFlow.exe, verifies its MZ PE header,
+    /// launches a hidden PowerShell helper (%TEMP%\DSFlow_Update\apply_update.ps1) that waits for
+    /// all DSFlow processes and file locks to release, permanently deletes the old executable,
+    /// moves the new binary directly into the exact same path, relaunches it, and cleans up %TEMP%\DSFlow_Update\.
     /// </summary>
     public async Task<(bool Started, string Message)> DownloadAndInstallUpdateAsync(bool relaunchWithUi, CancellationToken ct = default)
     {
@@ -209,9 +211,10 @@ public sealed class GitHubUpdateService : IDisposable
 
         try
         {
-            string updatesDir = Path.Combine(ProfileStorageService.DefaultDataDirectory, "updates");
-            Directory.CreateDirectory(updatesDir);
-            string stagedExePath = Path.Combine(updatesDir, "DSFlow.new.exe");
+            string tempRoot = Path.GetTempPath();
+            string tempUpdateDir = UpdateVersionHelper.GetTempUpdateDirectory(tempRoot);
+            Directory.CreateDirectory(tempUpdateDir);
+            string stagedExePath = UpdateVersionHelper.GetStagedExePath(tempRoot);
 
             _status = _status with
             {
@@ -275,14 +278,15 @@ public sealed class GitHubUpdateService : IDisposable
                 StatusMessage = "Installing update and restarting DSFlow..."
             };
 
-            SpawnAtomicSelfReplaceScript(
-                daemonPid: Environment.ProcessId,
+            int[] runningPids = CollectRunningInstancePids(currentExePath);
+            SpawnExactPathPowerShellUpdater(
+                runningPids: runningPids,
                 targetExePath: currentExePath,
                 stagedExePath: stagedExePath,
-                updatesDir: updatesDir,
+                tempUpdateDir: tempUpdateDir,
                 relaunchArgs: relaunchWithUi ? string.Empty : StartupRegistryService.MinimizedArgument);
 
-            // Trigger clean daemon shutdown so the helper script can swap DSFlow.exe immediately
+            // Trigger clean daemon shutdown so both --ui and daemon release ViGEmBus, HID, and the .exe file lock
             _requestDaemonExit();
             return (true, "Update downloaded. Restarting DSFlow...");
         }
@@ -302,56 +306,75 @@ public sealed class GitHubUpdateService : IDisposable
         }
     }
 
-    private static void SpawnAtomicSelfReplaceScript(
-        int daemonPid,
+    private static int[] CollectRunningInstancePids(string targetExePath)
+    {
+        var pids = new HashSet<int> { Environment.ProcessId };
+        try
+        {
+            string procName = Path.GetFileNameWithoutExtension(targetExePath);
+            foreach (var proc in Process.GetProcessesByName(procName))
+            {
+                try
+                {
+                    if (string.Equals(proc.MainModule?.FileName, targetExePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        pids.Add(proc.Id);
+                    }
+                }
+                catch { /* ignore access denied on unrelated processes */ }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
+        }
+        catch { /* ignore */ }
+
+        return [.. pids];
+    }
+
+    private static void SpawnExactPathPowerShellUpdater(
+        int[] runningPids,
         string targetExePath,
         string stagedExePath,
-        string updatesDir,
+        string tempUpdateDir,
         string relaunchArgs)
     {
-        string scriptPath = Path.Combine(Path.GetTempPath(), $"dsflow_update_{Guid.NewGuid():N}.cmd");
-        string exeName = Path.GetFileName(targetExePath);
+        string scriptPath = UpdateVersionHelper.GetApplyScriptPath(Path.GetTempPath());
+        string script = UpdateVersionHelper.BuildPowerShellUpdateScript();
 
-        string script = $"""
-@echo off
-setlocal
-set "TARGET={targetExePath}"
-set "STAGED={stagedExePath}"
-set "UPDATES_DIR={updatesDir}"
-set "EXE_NAME={exeName}"
+        // UTF-8 with BOM ensures Windows PowerShell 5.1 parses Unicode/Arabic paths cleanly
+        File.WriteAllText(scriptPath, script, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
-:: Wait cleanly for DSFlow daemon & any --ui processes to finish exiting (up to ~15s)
-for /L %%i in (1,1,30) do (
-    tasklist /FI "IMAGENAME eq %EXE_NAME%" 2>nul | find /I "%EXE_NAME%" >nul
-    if errorlevel 1 goto :replace
-    ping -n 1 -w 500 127.0.0.1 >nul
-)
-
-:replace
-move /Y "%STAGED%" "%TARGET%" >nul 2>&1
-if errorlevel 1 (
-    ping -n 2 127.0.0.1 >nul
-    move /Y "%STAGED%" "%TARGET%" >nul 2>&1
-)
-
-:: Relaunch updated DSFlow.exe cleanly
-start "" "%TARGET%" {relaunchArgs}
-
-:: Clean up staged updates folder and self-delete this helper script
-rmdir /S /Q "%UPDATES_DIR%" >nul 2>&1
-del /F /Q "%~f0" >nul 2>&1
-""";
-
-        File.WriteAllText(scriptPath, script);
-
-        Process.Start(new ProcessStartInfo
+        var psi = new ProcessStartInfo
         {
-            FileName = "cmd.exe",
-            Arguments = $"/C \"{scriptPath}\"",
+            FileName = "powershell.exe",
             UseShellExecute = false,
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden
-        });
+        };
+
+        // ArgumentList safely preserves spaces and Unicode/Arabic folder names without shell quoting hazards
+        psi.ArgumentList.Add("-NoProfile");
+        psi.ArgumentList.Add("-NonInteractive");
+        psi.ArgumentList.Add("-ExecutionPolicy");
+        psi.ArgumentList.Add("Bypass");
+        psi.ArgumentList.Add("-WindowStyle");
+        psi.ArgumentList.Add("Hidden");
+        psi.ArgumentList.Add("-File");
+        psi.ArgumentList.Add(scriptPath);
+        psi.ArgumentList.Add("-TargetExePath");
+        psi.ArgumentList.Add(targetExePath);
+        psi.ArgumentList.Add("-StagedExePath");
+        psi.ArgumentList.Add(stagedExePath);
+        psi.ArgumentList.Add("-TempDir");
+        psi.ArgumentList.Add(tempUpdateDir);
+        psi.ArgumentList.Add("-WaitPids");
+        psi.ArgumentList.Add(string.Join(",", runningPids));
+        psi.ArgumentList.Add("-RelaunchArgs");
+        psi.ArgumentList.Add(relaunchArgs);
+
+        Process.Start(psi);
     }
 
     private static HttpClient CreateTransientHttpClient(TimeSpan timeout)

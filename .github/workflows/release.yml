@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.3.0)'
+        description: 'Release tag to publish (e.g. v1.3.1)'
         required: true
-        default: 'v1.3.0'
+        default: 'v1.3.1'
 
 permissions:
   contents: write
@@ -91,7 +91,7 @@ jobs:
           - **Ultra-Low-RAM Zero-WPF Background Daemon**: Single `DSFlow.exe` now runs in a pure native Win32 daemon mode by default (zero WPF, zero DirectX, zero WinForms loaded in memory), with a pure Win32 `Shell_NotifyIconW` tray menu and Named Pipe IPC (`DSFlow_IPC`).
           - **On-Demand Disposable WPF UI (`--ui`)**: Opening DSFlow launches the minimalist WPF dashboard on demand and immediately terminates the UI process when closed or minimized to tray so 100% of WPF/DirectX memory drops to **0 MB**.
           - **Aggressive Background Memory Floor**: Pre-allocated zero-allocation HID/RGB loops, Workstation GC, and post-init compacting GC + `EmptyWorkingSet` trimming.
-          - **Built-In GitHub Auto-Updater**: Checks GitHub Releases asynchronously 15s after startup (zero idle RAM via transient `HttpClient`), verifies downloaded `DSFlow.exe` PE headers in `%LocalAppData%\DSFlow\updates\`, and performs atomic self-replacement with zero sidecar files.
+          - **Exact-Path GitHub Auto-Updater (Zero Leftovers)**: Checks GitHub Releases asynchronously 15s after startup (zero idle RAM via transient `HttpClient`), downloads and PE-verifies `DSFlow.exe` in `%TEMP%\DSFlow_Update\`, runs a hidden UTF-8 PowerShell helper (`apply_update.ps1`, safe for spaces & Unicode/Arabic paths) that permanently deletes the old `.exe`, moves the new binary directly into the exact same path, relaunches, and deletes `%TEMP%\DSFlow_Update\` completely.
           - **Strict Single-File Executable**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
 
           **SHA-256 (`DSFlow.exe`)**: ``${{ env.EXE_SHA256 }}``

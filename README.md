@@ -2,17 +2,17 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.3.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.3.1, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
 
-## What's New in v1.3.0
+## What's New in v1.3.1
 
 - **Ultra-Low-RAM Dual-Mode Architecture (~4–8 MB Background RAM)**:
   - **Zero-WPF Background Daemon**: `DSFlow.exe` starts into a pure native Win32 daemon (`Shell_NotifyIconW` tray icon + Named Pipe IPC `DSFlow_IPC`) without ever loading WPF, DirectX, or WinForms into memory.
   - **Disposable On-Demand WPF UI (`--ui`)**: Opening DSFlow spawns the minimalist WPF interface connected to the daemon; closing or minimizing to tray immediately exits the UI process so 100% of WPF/DirectX memory drops to **0 MB**.
   - **Aggressive Background Memory Floor**: Pre-allocated zero-allocation HID/RGB loops, Workstation GC, and post-init compacting GC + `EmptyWorkingSet` trimming.
-- **Built-In Self-Replacing GitHub Auto-Updater**:
+- **Exact-Path GitHub Auto-Updater (Delete Old & Replace In-Place, Zero Leftovers)**:
   - Checks `Suzuka009/DSFlow` Releases asynchronously 15 seconds after startup using a transient `HttpClient` (0 bytes idle RAM).
-  - Manage updates in **Settings & Tray → Updates** with one-click download, PE header verification, atomic in-place replacement of `DSFlow.exe`, and automatic relaunch (zero sidecar files left behind).
+  - Downloads and PE-verifies `DSFlow.exe` in `%TEMP%\DSFlow_Update\`, runs a hidden UTF-8 PowerShell helper (`apply_update.ps1`) safe for spaces & Unicode/Arabic paths, permanently deletes the old `.exe` (no `.old`/`.bak` files), moves the new binary directly into the exact original path, relaunches, and deletes `%TEMP%\DSFlow_Update\` completely.
 - **Eye-Comfort Themes & Subtle Accents**: Instant, restart-free dynamic theme switching across **Stealth OLED** (default), **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light** plus 4 refined accents.
 
 ## Core Features

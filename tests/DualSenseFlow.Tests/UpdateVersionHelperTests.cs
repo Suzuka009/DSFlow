@@ -108,4 +108,40 @@ public class UpdateVersionHelperTests
         Assert.DoesNotContain("SHA-256", summary);
         Assert.DoesNotContain("###", summary);
     }
+
+    [Fact]
+    public void TempStagingPaths_LiveStrictlyUnderTempDSFlowUpdateFolder()
+    {
+        string tempRoot = Path.Combine("C:", "Users", "مستخدم", "AppData", "Local", "Temp");
+
+        string updateDir = UpdateVersionHelper.GetTempUpdateDirectory(tempRoot);
+        string stagedExe = UpdateVersionHelper.GetStagedExePath(tempRoot);
+        string scriptPath = UpdateVersionHelper.GetApplyScriptPath(tempRoot);
+
+        Assert.EndsWith("DSFlow_Update", updateDir);
+        Assert.Equal(Path.Combine(updateDir, "DSFlow.exe"), stagedExe);
+        Assert.Equal(Path.Combine(updateDir, "apply_update.ps1"), scriptPath);
+    }
+
+    [Fact]
+    public void BuildPowerShellUpdateScript_DeletesOldMovesExactPathAndCleansTempDirWithLiteralPaths()
+    {
+        string script = UpdateVersionHelper.BuildPowerShellUpdateScript();
+
+        // Uses -LiteralPath for safe handling of spaces, brackets, and Unicode/Arabic paths
+        Assert.Contains("Remove-Item -LiteralPath $TargetExePath -Force", script);
+        Assert.Contains("Move-Item -LiteralPath $StagedExePath -Destination $TargetExePath -Force", script);
+        Assert.Contains("Remove-Item -LiteralPath $TempDir -Recurse -Force", script);
+
+        // Waits for process exit and exclusive file lock release before replacing
+        Assert.Contains("Get-Process -Id $id", script);
+        Assert.Contains("[System.IO.FileShare]::None", script);
+
+        // Never creates .old or .bak backup files in executable commands
+        string executableLines = string.Join(
+            "\n",
+            script.Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+        Assert.DoesNotContain(".old", executableLines, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(".bak", executableLines, StringComparison.OrdinalIgnoreCase);
+    }
 }

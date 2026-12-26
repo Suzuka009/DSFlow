@@ -371,7 +371,7 @@
                                          Background="{DynamicResource TrackBackgroundBrush}" />
                         </StackPanel>
 
-                        <Button Content="Download &amp; Install Update"
+                        <Button Content="Update Now"
                                 Style="{StaticResource PrimaryActionButtonStyle}"
                                 HorizontalAlignment="Left"
                                 Command="{Binding DownloadAndInstallUpdateCommand}" />
@@ -384,7 +384,7 @@
         <Border Style="{StaticResource SectionCardStyle}">
             <StackPanel>
                 <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                <TextBlock Text="DSFlow v1.3.0 (DualSenseFlow)  •  Zero-WPF Background Daemon + Disposable WPF UI  •  USB (0x02) &amp; BT (0x31)"
+                <TextBlock Text="DSFlow v1.3.1 (DualSenseFlow)  •  Zero-WPF Background Daemon + Disposable WPF UI  •  USB (0x02) &amp; BT (0x31)"
                            Style="{StaticResource FieldLabelStyle}" />
                 <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
                     <Run Text="Profiles &amp; Config Path: " />
