@@ -1,12 +1,14 @@
 @echo off
 setlocal
 echo Publishing DualSenseFlow standalone single-file Windows executable (win-x64)...
+if exist dist rmdir /s /q dist
 dotnet publish src\DualSenseFlow\DualSenseFlow.csproj ^
   -c Release ^
   -r win-x64 ^
   --self-contained true ^
   -p:PublishSingleFile=true ^
   -p:IncludeNativeLibrariesForSelfExtract=true ^
+  -p:IncludeAllContentForSelfExtract=true ^
   -p:EnableCompressionInSingleFile=true ^
   -p:DebugType=none ^
   -p:DebugSymbols=false ^

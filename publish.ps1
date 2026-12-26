@@ -13,12 +13,17 @@ $modeLabel = if ($FrameworkDependent) { "framework-dependent" } else { "self-con
 
 Write-Host "Publishing DualSenseFlow ($modeLabel, $Runtime)..." -ForegroundColor Cyan
 
+if (Test-Path $OutputDir) {
+    Remove-Item -Recurse -Force $OutputDir
+}
+
 dotnet publish $project `
     -c Release `
     -r $Runtime `
     $selfContainedFlag `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:IncludeAllContentForSelfExtract=true `
     -p:EnableCompressionInSingleFile=$compress `
     -p:DebugType=none `
     -p:DebugSymbols=false `

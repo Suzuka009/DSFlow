@@ -24,7 +24,8 @@ A lightweight, native Windows desktop application (similar to DSX / DualSenseX) 
 - **Haptics & Rumble**: Live Left/Right motor test sliders, pulse test, master intensity scaling, improved rumble support, and game rumble passthrough from ViGEm.
 - **Touchpad as Mouse & 6-Axis Gyroscope**: Cursor movement, tap/click, two-finger right-click, right-side click, two-finger scroll, live IMU telemetry, zero-bias calibration, and Gyro-to-Mouse / Gyro-to-Right-Stick aiming (Always On / Hold L2 / Hold L1 / Touchpad).
 - **Virtual Controller Emulation (`Nefarius.ViGEm.Client`)**: Emulate **Xbox 360** or **DualShock 4** over USB & Bluetooth with automatic ViGEmBus driver detection and install link.
-- **Profiles & Diagnostics**: JSON profiles stored in `%APPDATA%\DualSenseFlow\profiles`, live theme-aware vector DualSense controller visualizer with radial deadzones, battery telemetry, and low-battery Windows notifications.
+- **Strict Zero-Sidecar Single Executable**: Publishes as a single standalone `DualSenseFlow.exe` with zero loose DLLs or PDBs, storing all runtime settings and JSON profiles strictly in `%LocalAppData%\DualSenseFlow` (never writing files next to the `.exe`).
+- **Profiles & Diagnostics**: JSON profiles stored in `%LocalAppData%\DualSenseFlow\profiles`, live theme-aware vector DualSense controller visualizer with radial deadzones, battery telemetry, and low-battery Windows notifications.
 - **Windows Startup & System Tray Integration**:
   - `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` toggle with `--minimized`.
   - Zero-flash silent startup into the Windows System Tray (no window instantiated until opened).

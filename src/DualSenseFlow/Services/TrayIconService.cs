@@ -263,14 +263,6 @@ public sealed class TrayIconService : IDisposable
             }
         }
 
-        try
-        {
-            string diskPath = Path.Combine(AppContext.BaseDirectory, "Assets", "DualSenseFlowTray.ico");
-            if (File.Exists(diskPath))
-                return new Icon(diskPath);
-        }
-        catch { /* ignore */ }
-
         return SystemIcons.Application;
     }
 

@@ -7,7 +7,9 @@ using DualSenseFlow.Core.Profiles;
 namespace DualSenseFlow.Services;
 
 /// <summary>
-/// Persists JSON controller profiles and application settings under %APPDATA%\DualSenseFlow.
+/// Persists JSON controller profiles and application settings strictly under
+/// %LocalAppData%\DualSenseFlow (Environment.SpecialFolder.LocalApplicationData).
+/// Never writes any files or folders next to DualSenseFlow.exe.
 /// Seeds curated built-in profiles on first run with "Default (Rainbow Flow)" active.
 /// </summary>
 public sealed class ProfileStorageService
@@ -32,11 +34,13 @@ public sealed class ProfileStorageService
     public event Action? ProfilesChanged;
     public event Action<ControllerProfile>? ActiveProfileChanged;
 
+    public static string DefaultDataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "DualSenseFlow");
+
     public ProfileStorageService(string? overrideBaseDirectory = null)
     {
-        _baseDirectory = overrideBaseDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "DualSenseFlow");
+        _baseDirectory = overrideBaseDirectory ?? DefaultDataDirectory;
         _profilesDirectory = Path.Combine(_baseDirectory, "profiles");
         _settingsFilePath = Path.Combine(_baseDirectory, "settings.json");
 
