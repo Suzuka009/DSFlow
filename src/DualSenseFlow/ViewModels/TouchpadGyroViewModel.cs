@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DualSenseFlow.Core.Input;
@@ -6,18 +7,33 @@ using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
 
+public sealed record GyroActivationOption(GyroActivationMode Mode, string Label)
+{
+    public override string ToString() => Label;
+}
+
 public sealed partial class TouchpadGyroViewModel : ObservableObject
 {
     private readonly IpcClientService _ipc;
+    private readonly StickDriftTracker _leftDriftTracker = new();
+    private readonly StickDriftTracker _rightDriftTracker = new();
+
     private bool _isLoading;
     private bool _wasCalibrating;
+    private int _lastSelectedSlot = -1;
+    private string _lastSelectedDeviceId = string.Empty;
+    private ControllerFamily _lastAdaptedFamily = ControllerFamily.Unknown;
 
     public IReadOnlyList<GyroOutputMode> AvailableGyroModes { get; } = Enum.GetValues<GyroOutputMode>();
-    public IReadOnlyList<GyroActivationMode> AvailableGyroActivations { get; } = Enum.GetValues<GyroActivationMode>();
+    public ObservableCollection<GyroActivationOption> AvailableGyroActivationOptions { get; } = [];
 
-    // Context-aware hardware visibility
+    // Context-aware hardware visibility & adaptive page headers
     [ObservableProperty] private bool _showTouchpadSection = true;
     [ObservableProperty] private bool _showGyroSection = true;
+    [ObservableProperty] private string _pageTitle = "Motion, Touchpad & Stick Diagnostics";
+    [ObservableProperty] private string _pageSubtitle = "Precision Analog Stick Drift & Circularity Tester, live 6-axis IMU gyro aiming, and capacitive touchpad mouse controls.";
+    [ObservableProperty] private string _activeControllerBadge = "No Controller Connected";
+    [ObservableProperty] private string _activationTriggerTooltip = "Activate gyro aiming Always On, while holding L2/L1, or while touching the touchpad";
 
     [ObservableProperty] private bool _enableTouchpadMouse;
     [ObservableProperty] private double _touchpadSensitivity = 1.0;
@@ -30,6 +46,7 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
 
     [ObservableProperty] private GyroOutputMode _gyroOutputMode = GyroOutputMode.Off;
     [ObservableProperty] private GyroActivationMode _gyroActivationMode = GyroActivationMode.HoldL2;
+    [ObservableProperty] private GyroActivationOption? _selectedGyroActivationOption;
     [ObservableProperty] private double _gyroSensitivityX = 1.0;
     [ObservableProperty] private double _gyroSensitivityY = 1.0;
     [ObservableProperty] private double _gyroDeadzoneDps = 2.0;
@@ -56,18 +73,18 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
 
     [ObservableProperty] private string _leftPrecisionText = "LX: +0.000   LY: +0.000";
     [ObservableProperty] private string _rightPrecisionText = "RX: +0.000   RY: +0.000";
-    [ObservableProperty] private string _leftDriftPercentText = "0.0% drift";
-    [ObservableProperty] private string _rightDriftPercentText = "0.0% drift";
+    [ObservableProperty] private string _leftDriftPercentText = "0.0% offset";
+    [ObservableProperty] private string _rightDriftPercentText = "0.0% offset";
     [ObservableProperty] private string _leftHealthBadge = "Healthy";
     [ObservableProperty] private string _rightHealthBadge = "Healthy";
-    [ObservableProperty] private bool _isLeftDriftWarning;
-    [ObservableProperty] private bool _isRightDriftWarning;
+    [ObservableProperty] private StickHealthStatus _leftHealthStatus = StickHealthStatus.Healthy;
+    [ObservableProperty] private StickHealthStatus _rightHealthStatus = StickHealthStatus.Healthy;
 
     [ObservableProperty] private bool _isCircularityTestEnabled;
     [ObservableProperty] private string _leftCircularityText = "0.0% avg error";
     [ObservableProperty] private string _rightCircularityText = "0.0% avg error";
     [ObservableProperty] private int _circularityTick;
-    [ObservableProperty] private string _autoDeadzoneFeedback = "Leave sticks untouched and click Auto-Set Deadzone to measure & calibrate safely.";
+    [ObservableProperty] private string _autoDeadzoneFeedback = "Leave sticks untouched for 1 second to evaluate resting drift, or click Auto-Set Deadzone.";
 
     public double[] LeftCircularitySectors { get; } = new double[StickDiagnosticsMath.CircularitySectorCount];
     public double[] RightCircularitySectors { get; } = new double[StickDiagnosticsMath.CircularitySectorCount];
@@ -75,6 +92,7 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     public TouchpadGyroViewModel(IpcClientService ipc)
     {
         _ipc = ipc;
+        RebuildActivationOptions(ControllerFamily.PlayStation);
         LoadFromActiveProfile();
     }
 
@@ -96,6 +114,8 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
             var g = _ipc.ActiveProfile.Gyro;
             GyroOutputMode = g.OutputMode;
             GyroActivationMode = g.ActivationMode;
+            SelectedGyroActivationOption = AvailableGyroActivationOptions.FirstOrDefault(o => o.Mode == g.ActivationMode)
+                                           ?? AvailableGyroActivationOptions.FirstOrDefault();
             GyroSensitivityX = g.SensitivityX;
             GyroSensitivityY = g.SensitivityY;
             GyroDeadzoneDps = g.DeadzoneDps;
@@ -116,20 +136,56 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     {
         var t = _ipc.Telemetry;
         var conn = t.Connection;
+        var activeSlot = t.Players?.FirstOrDefault(p => p.SlotNumber == t.SelectedPlayerSlot && p.IsConnected)
+                         ?? t.Players?.FirstOrDefault(p => p.IsConnected);
+
+        int currentSlotNum = activeSlot?.SlotNumber ?? t.SelectedPlayerSlot;
+        string currentDevId = activeSlot?.DeviceId ?? conn.DevicePath ?? string.Empty;
+
+        // STRICT PER-PLAYER ISOLATION: Instantly reset cached drift trackers & circularity paths on player switch!
+        if (currentSlotNum != _lastSelectedSlot || !string.Equals(currentDevId, _lastSelectedDeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastSelectedSlot = currentSlotNum;
+            _lastSelectedDeviceId = currentDevId;
+            _leftDriftTracker.Reset();
+            _rightDriftTracker.Reset();
+            Array.Clear(LeftCircularitySectors);
+            Array.Clear(RightCircularitySectors);
+            LeftCircularityText = "0.0% avg error";
+            RightCircularityText = "0.0% avg error";
+            CircularityTick++;
+        }
 
         if (conn.IsConnected && conn.HardwareType != ControllerHardwareType.None)
         {
             var caps = ControllerCatalog.ForHardware(conn.HardwareType);
             ShowTouchpadSection = caps.HasTouchpad;
             ShowGyroSection = caps.HasGyro;
+            ActiveControllerBadge = $"Player {currentSlotNum} • {conn.ControllerName}";
+
+            if (_lastAdaptedFamily != conn.Family)
+            {
+                _lastAdaptedFamily = conn.Family;
+                AdaptPageForFamily(conn.Family);
+            }
         }
         else
         {
             ShowTouchpadSection = true;
             ShowGyroSection = true;
+            ActiveControllerBadge = "No Controller Connected";
+            if (_lastAdaptedFamily != ControllerFamily.PlayStation)
+            {
+                _lastAdaptedFamily = ControllerFamily.PlayStation;
+                AdaptPageForFamily(ControllerFamily.PlayStation);
+            }
         }
 
-        var input = t.Input;
+        // Strict active-slot live input (neutral when disconnected)
+        var input = activeSlot is not null && activeSlot.IsConnected
+            ? activeSlot.Input
+            : (conn.IsConnected ? t.Input : DualSenseInputState.Neutral);
+
         GyroPitchText = $"{input.GyroPitchDps:+0.0;-0.0;0.0} °/s";
         GyroYawText = $"{input.GyroYawDps:+0.0;-0.0;0.0} °/s";
         GyroRollText = $"{input.GyroRollDps:+0.0;-0.0;0.0} °/s";
@@ -149,12 +205,13 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
             CalibrationStatusText = "Zero-Bias Calibration Complete";
         }
 
-        // Analog Stick & Drift Diagnostics
+        // Analog Stick & Idle-Only Stick Drift Diagnostics
         LeftDeadzone = _ipc.ActiveProfile.Sticks.LeftDeadzone;
         RightDeadzone = _ipc.ActiveProfile.Sticks.RightDeadzone;
 
-        var leftReport = StickDiagnosticsMath.EvaluateRestingDrift(input.LeftStickX, input.LeftStickY, LeftDeadzone);
-        var rightReport = StickDiagnosticsMath.EvaluateRestingDrift(input.RightStickX, input.RightStickY, RightDeadzone);
+        long nowMs = Environment.TickCount64;
+        var leftReport = _leftDriftTracker.Update(input.LeftStickX, input.LeftStickY, LeftDeadzone, nowMs, IsCircularityTestEnabled);
+        var rightReport = _rightDriftTracker.Update(input.RightStickX, input.RightStickY, RightDeadzone, nowMs, IsCircularityTestEnabled);
 
         LeftNormX = leftReport.NormalizedX;
         LeftNormY = leftReport.NormalizedY;
@@ -163,23 +220,17 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
 
         LeftPrecisionText = $"LX: {leftReport.NormalizedX:+0.000;-0.000;0.000}   LY: {leftReport.NormalizedY:+0.000;-0.000;0.000}";
         RightPrecisionText = $"RX: {rightReport.NormalizedX:+0.000;-0.000;0.000}   RY: {rightReport.NormalizedY:+0.000;-0.000;0.000}";
-        LeftDriftPercentText = $"{leftReport.DriftPercent:0.0}% offset";
-        RightDriftPercentText = $"{rightReport.DriftPercent:0.0}% offset";
+        LeftDriftPercentText = leftReport.Health == StickHealthStatus.ActiveMoving
+            ? $"{leftReport.DriftPercent:0.0}% deflection (moving)"
+            : $"{leftReport.DriftPercent:0.0}% resting offset";
+        RightDriftPercentText = rightReport.Health == StickHealthStatus.ActiveMoving
+            ? $"{rightReport.DriftPercent:0.0}% deflection (moving)"
+            : $"{rightReport.DriftPercent:0.0}% resting offset";
 
-        IsLeftDriftWarning = leftReport.Health == StickHealthStatus.DriftDetected;
-        IsRightDriftWarning = rightReport.Health == StickHealthStatus.DriftDetected;
-        LeftHealthBadge = leftReport.Health switch
-        {
-            StickHealthStatus.Healthy => "Healthy",
-            StickHealthStatus.MinorDrift => "Minor Offset (Masked)",
-            _ => "Stick Drift Detected"
-        };
-        RightHealthBadge = rightReport.Health switch
-        {
-            StickHealthStatus.Healthy => "Healthy",
-            StickHealthStatus.MinorDrift => "Minor Offset (Masked)",
-            _ => "Stick Drift Detected"
-        };
+        LeftHealthStatus = leftReport.Health;
+        RightHealthStatus = rightReport.Health;
+        LeftHealthBadge = FormatHealthBadge(leftReport.Health);
+        RightHealthBadge = FormatHealthBadge(rightReport.Health);
 
         if (IsCircularityTestEnabled)
         {
@@ -195,6 +246,67 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
         }
     }
 
+    private void AdaptPageForFamily(ControllerFamily family)
+    {
+        switch (family)
+        {
+            case ControllerFamily.NintendoSwitch:
+                PageTitle = "Motion & Stick Diagnostics";
+                PageSubtitle = "Precision Analog Stick Drift & Circularity Tester plus live Nintendo Switch 6-axis IMU gyro aiming.";
+                ActivationTriggerTooltip = "Activate Switch gyro aiming Always On, while holding ZL, or while holding L";
+                break;
+            case ControllerFamily.Xbox:
+                PageTitle = "Analog Stick Diagnostics";
+                PageSubtitle = "Precision Analog Stick Drift & Circularity Tester with one-click Auto-Set Deadzone calibration.";
+                ActivationTriggerTooltip = "Gyro aiming is available on PlayStation and Nintendo Switch controllers";
+                break;
+            default:
+                PageTitle = "Motion, Touchpad & Stick Diagnostics";
+                PageSubtitle = "Precision Analog Stick Drift & Circularity Tester, live 6-axis IMU gyro aiming, and capacitive touchpad mouse controls.";
+                ActivationTriggerTooltip = "Activate gyro aiming Always On, while holding L2/L1, or while touching the touchpad";
+                break;
+        }
+
+        RebuildActivationOptions(family);
+    }
+
+    private void RebuildActivationOptions(ControllerFamily family)
+    {
+        _isLoading = true;
+        try
+        {
+            AvailableGyroActivationOptions.Clear();
+            if (family == ControllerFamily.NintendoSwitch)
+            {
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.AlwaysOn, "Always On"));
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.HoldL2, "Hold ZL"));
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.HoldL1, "Hold L"));
+            }
+            else
+            {
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.AlwaysOn, "Always On"));
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.HoldL2, "Hold L2"));
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.HoldL1, "Hold L1"));
+                AvailableGyroActivationOptions.Add(new GyroActivationOption(GyroActivationMode.TouchpadTouch, "Touchpad Touch"));
+            }
+
+            SelectedGyroActivationOption = AvailableGyroActivationOptions.FirstOrDefault(o => o.Mode == GyroActivationMode)
+                                           ?? AvailableGyroActivationOptions.FirstOrDefault();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private static string FormatHealthBadge(StickHealthStatus status) => status switch
+    {
+        StickHealthStatus.Healthy => "Healthy",
+        StickHealthStatus.ActiveMoving => "Active / Moving",
+        StickHealthStatus.MinorDrift => "Minor Offset (Masked)",
+        _ => "Stick Drift Detected"
+    };
+
     [RelayCommand]
     private void ResetCircularityTest()
     {
@@ -208,7 +320,8 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     [RelayCommand]
     private void AutoSetDeadzones()
     {
-        var input = _ipc.Telemetry.Input;
+        var activeSlot = _ipc.Telemetry.Players?.FirstOrDefault(p => p.SlotNumber == _ipc.Telemetry.SelectedPlayerSlot && p.IsConnected);
+        var input = activeSlot?.Input ?? _ipc.Telemetry.Input;
         var l = StickDiagnosticsMath.EvaluateRestingDrift(input.LeftStickX, input.LeftStickY, LeftDeadzone);
         var r = StickDiagnosticsMath.EvaluateRestingDrift(input.RightStickX, input.RightStickY, RightDeadzone);
 
@@ -261,7 +374,12 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     partial void OnInvertScrollChanged(bool value) => SaveTouchpad();
 
     partial void OnGyroOutputModeChanged(GyroOutputMode value) => SaveGyro();
-    partial void OnGyroActivationModeChanged(GyroActivationMode value) => SaveGyro();
+    partial void OnSelectedGyroActivationOptionChanged(GyroActivationOption? value)
+    {
+        if (value is null || _isLoading) return;
+        GyroActivationMode = value.Mode;
+        SaveGyro();
+    }
     partial void OnGyroSensitivityXChanged(double value) => SaveGyro();
     partial void OnGyroSensitivityYChanged(double value) => SaveGyro();
     partial void OnGyroDeadzoneDpsChanged(double value) => SaveGyro();

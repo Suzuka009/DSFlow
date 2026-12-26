@@ -125,7 +125,10 @@ public sealed record EmulationTargetDescriptor(
     string DisplayName,
     string ShortBadge,
     string Description,
-    VirtualControllerMode UnderlyingViGEmTarget);
+    VirtualControllerMode UnderlyingViGEmTarget)
+{
+    public override string ToString() => DisplayName;
+}
 
 public sealed record SwitchControllerColors(
     string BodyHex,

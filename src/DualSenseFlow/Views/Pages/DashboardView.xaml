@@ -15,6 +15,18 @@
                            Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Split into 2 Players"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Split the Combined Joy-Con Pair into separate Left (P1) and Right (P2) controllers"
+                        Command="{Binding SplitJoyConPairCommand}"
+                        Visibility="{Binding CanSplitJoyConPair, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,8,0" />
+                <Button Content="Combine Joy-Con Pair"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Combine separate Left and Right Joy-Cons into one unified dual-stick player"
+                        Command="{Binding CombineJoyConPairCommand}"
+                        Visibility="{Binding CanCombineJoyCons, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,8,0" />
                 <Button Content="Toggle RGB Pause"
                         Style="{StaticResource SecondaryActionButtonStyle}"
                         ToolTip="Pause or resume continuous RGB lightbar animation without altering triggers or rumble"

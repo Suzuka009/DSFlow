@@ -22,41 +22,47 @@ namespace DualSenseFlow.Controls;
 /// </summary>
 public sealed class DualSenseVisualizerControl : FrameworkElement
 {
+    private static void OnVisualPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is DualSenseVisualizerControl ctrl)
+            ctrl.InvalidateVisual();
+    }
+
     public static readonly DependencyProperty InputStateProperty = DependencyProperty.Register(
         nameof(InputState), typeof(DualSenseInputState), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(DualSenseInputState.Neutral, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(DualSenseInputState.Neutral, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty HardwareTypeProperty = DependencyProperty.Register(
         nameof(HardwareType), typeof(ControllerHardwareType), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(ControllerHardwareType.DualSense, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(ControllerHardwareType.DualSense, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty SwitchColorsProperty = DependencyProperty.Register(
         nameof(SwitchColors), typeof(SwitchControllerColors), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty AssignedPlayerSlotProperty = DependencyProperty.Register(
         nameof(AssignedPlayerSlot), typeof(int), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(1, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(1, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty LightbarColorProperty = DependencyProperty.Register(
         nameof(LightbarColor), typeof(RgbColor), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(RgbColor.PlayStationBlue, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(RgbColor.PlayStationBlue, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty LeftDeadzoneProperty = DependencyProperty.Register(
         nameof(LeftDeadzone), typeof(double), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(0.08, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(0.08, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty RightDeadzoneProperty = DependencyProperty.Register(
         nameof(RightDeadzone), typeof(double), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(0.08, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(0.08, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty PlayerLedMaskProperty = DependencyProperty.Register(
         nameof(PlayerLedMask), typeof(byte), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(DualSenseConstants.PlayerLedMask1, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(DualSenseConstants.PlayerLedMask1, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty IsControllerConnectedProperty = DependencyProperty.Register(
         nameof(IsControllerConnected), typeof(bool), typeof(DualSenseVisualizerControl),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, OnVisualPropertyChanged));
 
     public static readonly DependencyProperty ShellFillProperty = DependencyProperty.Register(
         nameof(ShellFill), typeof(MediaBrush), typeof(DualSenseVisualizerControl),
@@ -372,27 +378,39 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
         if (showLeft)
         {
             double lx = showRight ? 120 : 226;
-            dc.DrawRoundedRectangle(leftBody, _shellPen, new Rect(lx, 36, 108, 226), 44, 44);
+            // Live ZL / L shoulder indicators
+            DrawTriggerBar(dc, new Rect(lx + 10, 6, 88, 12), input.L2Trigger, "ZL", accentBrush, _subtlePen);
+            DrawRoundedRect(dc, new Rect(lx + 16, 22, 76, 12), 5, input.L1 ? accentBrush : btnBrush, _subtlePen);
+            DrawLabel(dc, "L", lx + 54, 22, 8.5, input.L1 ? MediaBrushes.Black : MediaBrushes.White);
+
+            dc.DrawRoundedRectangle(leftBody, _shellPen, new Rect(lx, 38, 108, 224), 44, 44);
             // Rail edge
-            dc.DrawRectangle(ShellInnerFill, null, new Rect(lx + 96, 48, 12, 202));
-            DrawRoundedRect(dc, new Rect(lx + 72, 54, 16, 5), 2, input.Create ? accentBrush : btnBrush, _subtlePen);
-            DrawAnalogStick(dc, new WpfPoint(lx + 52, 106), 24, input.LeftStickX, input.LeftStickY, input.L3, LeftDeadzone, accentBrush, deadzoneFill, deadzonePen, _subtlePen, "L");
+            dc.DrawRectangle(ShellInnerFill, null, new Rect(lx + 96, 50, 12, 200));
+            DrawRoundedRect(dc, new Rect(lx + 72, 56, 16, 5), 2, input.Create ? accentBrush : btnBrush, _subtlePen);
+            DrawAnalogStick(dc, new WpfPoint(lx + 52, 108), 24, input.LeftStickX, input.LeftStickY, input.L3, LeftDeadzone, accentBrush, deadzoneFill, deadzonePen, _subtlePen, "L");
             DrawDPad(dc, lx + 52, 184, input, accentBrush, _subtlePen);
             DrawRoundedRect(dc, new Rect(lx + 68, 228, 14, 14), 3, input.MuteButton ? accentBrush : btnBrush, _subtlePen);
+            DrawLabel(dc, "Joy-Con (L)", lx + 54, 267, 9.5, MutedTextBrush);
         }
 
         if (showRight)
         {
             double rx = showLeft ? 332 : 226;
-            dc.DrawRoundedRectangle(rightBody, _shellPen, new Rect(rx, 36, 108, 226), 44, 44);
-            dc.DrawRectangle(ShellInnerFill, null, new Rect(rx, 48, 12, 202));
-            DrawRoundedRect(dc, new Rect(rx + 20, 54, 16, 5), 2, input.Options ? accentBrush : btnBrush, _subtlePen);
-            DrawFaceButton(dc, rx + 56, 86, "X", input.Triangle, MediaColor.FromRgb(220, 225, 234), _subtlePen);
-            DrawFaceButton(dc, rx + 80, 110, "A", input.Circle, MediaColor.FromRgb(220, 225, 234), _subtlePen);
-            DrawFaceButton(dc, rx + 56, 134, "B", input.Cross, MediaColor.FromRgb(220, 225, 234), _subtlePen);
-            DrawFaceButton(dc, rx + 32, 110, "Y", input.Square, MediaColor.FromRgb(220, 225, 234), _subtlePen);
+            // Live ZR / R shoulder indicators
+            DrawTriggerBar(dc, new Rect(rx + 10, 6, 88, 12), input.R2Trigger, "ZR", accentBrush, _subtlePen);
+            DrawRoundedRect(dc, new Rect(rx + 16, 22, 76, 12), 5, input.R1 ? accentBrush : btnBrush, _subtlePen);
+            DrawLabel(dc, "R", rx + 54, 22, 8.5, input.R1 ? MediaBrushes.Black : MediaBrushes.White);
+
+            dc.DrawRoundedRectangle(rightBody, _shellPen, new Rect(rx, 38, 108, 224), 44, 44);
+            dc.DrawRectangle(ShellInnerFill, null, new Rect(rx, 50, 12, 200));
+            DrawRoundedRect(dc, new Rect(rx + 20, 56, 16, 5), 2, input.Options ? accentBrush : btnBrush, _subtlePen);
+            DrawFaceButton(dc, rx + 56, 88, "X", input.Triangle, MediaColor.FromRgb(220, 225, 234), _subtlePen);
+            DrawFaceButton(dc, rx + 80, 112, "A", input.Circle, MediaColor.FromRgb(220, 225, 234), _subtlePen);
+            DrawFaceButton(dc, rx + 56, 136, "B", input.Cross, MediaColor.FromRgb(220, 225, 234), _subtlePen);
+            DrawFaceButton(dc, rx + 32, 112, "Y", input.Square, MediaColor.FromRgb(220, 225, 234), _subtlePen);
             DrawAnalogStick(dc, new WpfPoint(rx + 56, 188), 24, input.RightStickX, input.RightStickY, input.R3, RightDeadzone, accentBrush, deadzoneFill, deadzonePen, _subtlePen, "R");
             dc.DrawEllipse(input.PsButton ? accentBrush : btnBrush, _subtlePen, new WpfPoint(rx + 32, 234), 8, 8);
+            DrawLabel(dc, "Joy-Con (R)", rx + 54, 267, 9.5, MutedTextBrush);
         }
 
         if (showLeft && showRight)
@@ -405,6 +423,7 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
                 bool lit = i < slot;
                 dc.DrawEllipse(lit ? SwitchLedGreen : ButtonIdleFill, _subtlePen, new WpfPoint(252 + i * 18, 150), 3.5, 3.5);
             }
+            DrawLabel(dc, $"P{slot} Pair", 280, 166, 9, MutedTextBrush);
         }
     }
 

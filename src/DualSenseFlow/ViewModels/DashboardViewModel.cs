@@ -39,6 +39,8 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _emulationStatusText = "Off";
     [ObservableProperty] private bool _isRgbPaused;
     [ObservableProperty] private string _rgbStatusText = "Rainbow Cycle";
+    [ObservableProperty] private bool _canSplitJoyConPair;
+    [ObservableProperty] private bool _canCombineJoyCons;
 
     public DashboardViewModel(IpcClientService ipc)
     {
@@ -80,6 +82,8 @@ public sealed partial class DashboardViewModel : ObservableObject
             : ControllerHardwareType.DualSense;
         SwitchColors = activeSlot?.SwitchColors;
         AssignedPlayerSlot = conn.AssignedPlayerSlot > 0 ? conn.AssignedPlayerSlot : 1;
+        CanSplitJoyConPair = t.CanSplitJoyConPair;
+        CanCombineJoyCons = t.CanCombineJoyCons;
 
         ControllerName = conn.IsConnected
             ? $"Player {AssignedPlayerSlot} • {conn.ControllerName}"
@@ -96,24 +100,27 @@ public sealed partial class DashboardViewModel : ObservableObject
         };
         MacAddress = string.IsNullOrEmpty(conn.MacAddress) ? "—" : conn.MacAddress;
 
-        var input = t.Input;
+        // Strictly read input & battery from the currently selected player slot
+        var input = activeSlot?.Input ?? t.Input;
         LiveInput = input;
         LiveLightbarColor = t.LiveLightbarColor;
         PlayerLedMask = _ipc.ActiveProfile.Lighting.ResolvePlayerLedMask();
 
-        BatteryPercent = conn.IsConnected ? input.BatteryPercent : 0;
+        int bat = activeSlot is not null ? activeSlot.BatteryPercent : input.BatteryPercent;
+        var chg = activeSlot is not null ? activeSlot.ChargingState : input.ChargingState;
+        BatteryPercent = conn.IsConnected ? bat : 0;
         BatteryStatusText = conn.IsConnected
-            ? input.ChargingState switch
+            ? chg switch
             {
-                BatteryChargingState.Charging => $"{input.BatteryPercent}% • Charging",
+                BatteryChargingState.Charging => $"{bat}% • Charging",
                 BatteryChargingState.Full => "100% • Fully Charged",
-                BatteryChargingState.Discharging => $"{input.BatteryPercent}% • Battery",
-                _ => $"{input.BatteryPercent}%"
+                BatteryChargingState.Discharging => $"{bat}% • Battery",
+                _ => $"{bat}%"
             }
             : "—";
 
-        PollingRateHz = t.PollingRateHz;
-        PacketsReceived = t.PacketsReceived;
+        PollingRateHz = activeSlot?.PollingRateHz ?? t.PollingRateHz;
+        PacketsReceived = activeSlot?.PacketsReceived ?? t.PacketsReceived;
         PacketsSent = t.PacketsSent;
 
         var (lx, ly) = StickMath.ApplyRadialDeadzone(input.LeftStickX, input.LeftStickY, LeftDeadzone);
@@ -152,6 +159,24 @@ public sealed partial class DashboardViewModel : ObservableObject
     private void RescanController()
     {
         _ipc.TriggerRescan();
+    }
+
+    [RelayCommand]
+    private void SplitJoyConPair()
+    {
+        var pairSlot = _ipc.Telemetry.Players?.FirstOrDefault(p => p.IsCombinedJoyConPair);
+        if (pairSlot is not null)
+        {
+            _ipc.SplitJoyConPair(pairSlot.SlotNumber);
+            RefreshTelemetry();
+        }
+    }
+
+    [RelayCommand]
+    private void CombineJoyConPair()
+    {
+        _ipc.CombineJoyConPair();
+        RefreshTelemetry();
     }
 
     private string FormatEmulationStatus()

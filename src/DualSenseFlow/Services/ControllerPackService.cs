@@ -8,7 +8,7 @@ using DualSenseFlow.Core.Packs;
 namespace DualSenseFlow.Services;
 
 /// <summary>
-/// Manages on-demand downloadable Controller Packs cached locally in %LocalAppData%\DSFlow\Packs\
+/// Manages on-demand downloadable Controller Packs cached centrally in %AppData%\DSFlow\Packs\
 /// (keeping DSFlow.exe lightweight with zero sidecar files next to the executable).
 /// </summary>
 public sealed class ControllerPackService
@@ -23,13 +23,50 @@ public sealed class ControllerPackService
     private readonly ConcurrentDictionary<string, (bool IsDownloading, double Progress, string Status)> _liveOps = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _dismissedPrompts = new(StringComparer.OrdinalIgnoreCase);
 
+    public static string DefaultPacksRoot => Path.Combine(
+        ProfileStorageService.DefaultRoamingDataDirectory,
+        ControllerPackCatalog.PacksFolderName);
+
     public string PacksDirectory => _packsDirectory;
 
     public ControllerPackService(string? baseDataDirectory = null)
     {
-        string root = baseDataDirectory ?? ProfileStorageService.DefaultDataDirectory;
+        string root = baseDataDirectory ?? ProfileStorageService.DefaultRoamingDataDirectory;
         _packsDirectory = Path.Combine(root, ControllerPackCatalog.PacksFolderName);
+
+        // Migrate any pre-v1.4.1 packs from %LocalAppData%\DSFlow\Packs\ into %AppData%\DSFlow\Packs\
+        if (baseDataDirectory is null)
+        {
+            TryMigrateLegacyPacks(
+                Path.Combine(ProfileStorageService.DefaultDataDirectory, ControllerPackCatalog.PacksFolderName),
+                _packsDirectory);
+        }
+
         Directory.CreateDirectory(_packsDirectory);
+    }
+
+    private static void TryMigrateLegacyPacks(string legacyPacksDir, string targetPacksDir)
+    {
+        try
+        {
+            if (!Directory.Exists(legacyPacksDir) || string.Equals(legacyPacksDir, targetPacksDir, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Directory.CreateDirectory(targetPacksDir);
+            foreach (string sub in Directory.GetDirectories(legacyPacksDir))
+            {
+                string destSub = Path.Combine(targetPacksDir, Path.GetFileName(sub));
+                if (!Directory.Exists(destSub))
+                {
+                    Directory.CreateDirectory(destSub);
+                    foreach (string f in Directory.GetFiles(sub))
+                    {
+                        File.Copy(f, Path.Combine(destSub, Path.GetFileName(f)), overwrite: false);
+                    }
+                }
+            }
+        }
+        catch { /* ignore non-fatal migration errors */ }
     }
 
     public List<ControllerPackStatusDto> GetAllPackStatuses()

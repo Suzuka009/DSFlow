@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,6 +12,18 @@ using DualSenseFlow.Core.Updates;
 using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
+
+public enum SettingsCategory
+{
+    StartupTray,
+    AppearanceStyle,
+    NotificationsOverlay,
+    ControllerPacks,
+    DriversUpdates,
+    BackupData,
+    Troubleshooting,
+    About
+}
 
 public sealed partial class ThemeOptionItem : ObservableObject
 {
@@ -33,18 +47,25 @@ public sealed partial class ThemeOptionItem : ObservableObject
     }
 }
 
-public sealed partial class AccentOptionItem : ObservableObject
+public sealed partial class AccentSwatchViewModel : ObservableObject
 {
-    public AppAccentId Id { get; }
-    public string Name { get; }
-    [ObservableProperty] private string _swatchHex;
+    public ColorSwatchItem Model { get; }
+
+    [ObservableProperty] private string _name;
+    [ObservableProperty] private string _hex;
     [ObservableProperty] private bool _isSelected;
 
-    public AccentOptionItem(AccentDescriptor d)
+    public AccentSwatchViewModel(ColorSwatchItem model)
     {
-        Id = d.Id;
-        Name = d.Name;
-        _swatchHex = d.SwatchHex;
+        Model = model;
+        _name = model.Name;
+        _hex = model.Hex;
+    }
+
+    public void SyncFromModel()
+    {
+        Name = Model.Name;
+        Hex = Model.Hex;
     }
 }
 
@@ -125,15 +146,30 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _isLoading;
 
     public ObservableCollection<ThemeOptionItem> ThemeOptions { get; } = [];
-    public ObservableCollection<AccentOptionItem> AccentOptions { get; } = [];
+    public ObservableCollection<AccentSwatchViewModel> AccentSwatches { get; } = [];
     public ObservableCollection<ControllerPackItemViewModel> PackItems { get; } = [];
     public ObservableCollection<DriverItemViewModel> DriverItems { get; } = [];
 
     public IReadOnlyList<OverlayCornerPosition> AvailableOverlayPositions { get; } = Enum.GetValues<OverlayCornerPosition>();
 
-    [ObservableProperty] private bool _isCustomAccentSelected;
-    [ObservableProperty] private string _customAccentHex = "#7AA8E8";
+    // Categorized Sidebar & Search state
+    [ObservableProperty] private SettingsCategory _selectedCategory = SettingsCategory.AppearanceStyle;
+    [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty] private bool _isSearching;
+    [ObservableProperty] private bool _showStartupTraySection;
+    [ObservableProperty] private bool _showAppearanceSection = true;
+    [ObservableProperty] private bool _showNotificationsSection;
+    [ObservableProperty] private bool _showPacksSection;
+    [ObservableProperty] private bool _showDriversUpdatesSection;
+    [ObservableProperty] private bool _showBackupDataSection;
+    [ObservableProperty] private bool _showTroubleshootingSection;
+    [ObservableProperty] private bool _showAboutSection;
+    [ObservableProperty] private bool _showNoSearchResults;
 
+    // Accent & Theme state
+    [ObservableProperty] private string _customAccentHex = "#DCE1EA";
+
+    // Startup & Tray
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _startMinimizedToTray;
     [ObservableProperty] private bool _minimizeToTray = true;
@@ -151,6 +187,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty] private string _startupRegistryStatus = string.Empty;
     [ObservableProperty] private string _storageDirectory = string.Empty;
+    [ObservableProperty] private string _roamingAppDataDirectory = ProfileStorageService.DefaultRoamingDataDirectory;
+    [ObservableProperty] private string _packsDirectory = ControllerPackService.DefaultPacksRoot;
+    [ObservableProperty] private string _driversDirectory = DriverManagerService.DefaultDriversDirectory;
+    [ObservableProperty] private string _cacheStatusMessage = "Packs and driver installers are stored centrally in %AppData%\\DSFlow\\ (zero files next to DSFlow.exe).";
+    [ObservableProperty] private string _troubleshootingStatus = "Ready — use these actions if a controller or virtual gamepad needs a clean reset.";
 
     // Driver Manager update state
     [ObservableProperty] private bool _isCheckingDriverUpdates;
@@ -158,12 +199,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Auto-Updater properties
     [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
-    [ObservableProperty] private string _currentVersionText = "v1.4.0";
+    [ObservableProperty] private string _currentVersionText = "v1.4.1";
     [ObservableProperty] private bool _isCheckingUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
     [ObservableProperty] private double _downloadProgressPercent;
     [ObservableProperty] private bool _isUpdateAvailable;
-    [ObservableProperty] private string _latestVersionText = "v1.4.0";
+    [ObservableProperty] private string _latestVersionText = "v1.4.1";
     [ObservableProperty] private string _releaseNotesSummary = string.Empty;
     [ObservableProperty] private string _updateStatusMessage = "Up to date";
 
@@ -175,10 +216,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         foreach (var t in ThemeService.AvailableThemes)
             ThemeOptions.Add(new ThemeOptionItem(t));
 
-        foreach (var a in ThemeService.AvailableAccents)
-            AccentOptions.Add(new AccentOptionItem(a));
-
         LoadFromSettings();
+        UpdateVisibleSections();
     }
 
     public void LoadFromSettings()
@@ -200,10 +239,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             EnableFullscreenOverlayToast = s.EnableFullscreenOverlayToast;
             OverlayPosition = s.OverlayPosition;
             AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
-            CustomAccentHex = string.IsNullOrWhiteSpace(s.CustomAccentHex) ? "#7AA8E8" : s.CustomAccentHex;
+            CustomAccentHex = ResolveActiveAccentHex(s);
             StorageDirectory = _ipc.StorageDirectory;
 
-            SyncAppearanceSelection(s.Theme, s.Accent);
+            SyncAccentSwatches(s.CustomAccentSwatches);
+            SyncAppearanceSelection(s.Theme, CustomAccentHex);
             UpdateRegistryHint();
             RefreshUpdateStatus();
         }
@@ -211,6 +251,93 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _isLoading = false;
         }
+    }
+
+    private static string ResolveActiveAccentHex(AppSettings s)
+    {
+        if (s.Accent == AppAccentId.Custom && !string.IsNullOrWhiteSpace(s.CustomAccentHex))
+            return s.CustomAccentHex;
+
+        return s.Accent switch
+        {
+            AppAccentId.IceBlue => "#7AA8E8",
+            AppAccentId.MutedEmerald => "#5CC491",
+            AppAccentId.WarmAmber => "#E0A458",
+            _ => "#DCE1EA"
+        };
+    }
+
+    private void SyncAccentSwatches(List<ColorSwatchItem>? swatches)
+    {
+        var src = swatches is { Count: > 0 } ? swatches : ColorSwatchItem.CreateDefaultAccents();
+        AccentSwatches.Clear();
+        foreach (var sw in src)
+        {
+            AccentSwatches.Add(new AccentSwatchViewModel(sw.Clone()));
+        }
+    }
+
+    private void PersistAccentSwatches()
+    {
+        _ipc.Settings.CustomAccentSwatches = AccentSwatches.Select(s => s.Model.Clone()).ToList();
+        _ipc.PushAppSettings();
+    }
+
+    [RelayCommand]
+    private void SelectCategory(SettingsCategory category)
+    {
+        SelectedCategory = category;
+        if (!string.IsNullOrEmpty(SearchQuery))
+            SearchQuery = string.Empty;
+        UpdateVisibleSections();
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchQuery = string.Empty;
+    }
+
+    partial void OnSelectedCategoryChanged(SettingsCategory value) => UpdateVisibleSections();
+    partial void OnSearchQueryChanged(string value) => UpdateVisibleSections();
+
+    private void UpdateVisibleSections()
+    {
+        string q = (SearchQuery ?? string.Empty).Trim();
+        IsSearching = q.Length > 0;
+
+        if (!IsSearching)
+        {
+            ShowStartupTraySection = SelectedCategory == SettingsCategory.StartupTray;
+            ShowAppearanceSection = SelectedCategory == SettingsCategory.AppearanceStyle;
+            ShowNotificationsSection = SelectedCategory == SettingsCategory.NotificationsOverlay;
+            ShowPacksSection = SelectedCategory == SettingsCategory.ControllerPacks;
+            ShowDriversUpdatesSection = SelectedCategory == SettingsCategory.DriversUpdates;
+            ShowBackupDataSection = SelectedCategory == SettingsCategory.BackupData;
+            ShowTroubleshootingSection = SelectedCategory == SettingsCategory.Troubleshooting;
+            ShowAboutSection = SelectedCategory == SettingsCategory.About;
+            ShowNoSearchResults = false;
+            return;
+        }
+
+        ShowStartupTraySection = Matches(q, "startup windows tray minimized close background profile reset exit ram");
+        ShowAppearanceSection = Matches(q, "appearance theme style oled slate graphite porcelain light dark accent color swatch picker hex");
+        ShowNotificationsSection = Matches(q, "notifications overlay toast battery low critical full charge corner fullscreen");
+        ShowPacksSection = Matches(q, "controller packs playstation xbox nintendo switch download vector");
+        ShowDriversUpdatesSection = Matches(q, "drivers vigembus hidhide bthps3 updates github version check release");
+        ShowBackupDataSection = Matches(q, "backup data appdata folder cache clear storage profiles roaming");
+        ShowTroubleshootingSection = Matches(q, "troubleshooting reset vigem scan controllers gyro calibrate ghost disconnect");
+        ShowAboutSection = Matches(q, "about dsflow dualsenseflow version contributors suzuka009");
+
+        ShowNoSearchResults = !(ShowStartupTraySection || ShowAppearanceSection || ShowNotificationsSection ||
+                                ShowPacksSection || ShowDriversUpdatesSection || ShowBackupDataSection ||
+                                ShowTroubleshootingSection || ShowAboutSection);
+    }
+
+    private static bool Matches(string query, string keywords)
+    {
+        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return terms.All(term => keywords.Contains(term, StringComparison.OrdinalIgnoreCase));
     }
 
     public void RefreshUpdateStatus()
@@ -272,45 +399,170 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private void SyncAppearanceSelection(AppThemeId activeTheme, AppAccentId activeAccent)
+    private void SyncAppearanceSelection(AppThemeId activeTheme, string activeHex)
     {
         foreach (var item in ThemeOptions)
             item.IsSelected = item.Id == activeTheme;
 
-        foreach (var item in AccentOptions)
-            item.IsSelected = item.Id == activeAccent;
-
-        IsCustomAccentSelected = activeAccent == AppAccentId.Custom;
+        foreach (var sw in AccentSwatches)
+            sw.IsSelected = string.Equals(sw.Hex, activeHex, StringComparison.OrdinalIgnoreCase);
     }
 
     [RelayCommand]
     private void SelectTheme(AppThemeId themeId)
     {
         _themeService.SetTheme(themeId);
-        SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
+        SyncAppearanceSelection(_themeService.CurrentTheme, CustomAccentHex);
     }
 
     [RelayCommand]
-    private void SelectAccent(AppAccentId accentId)
+    private void ApplyAccentSwatch(AccentSwatchViewModel? swatch)
     {
-        _themeService.SetAccent(accentId);
-        SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
+        if (swatch is null) return;
+        CustomAccentHex = swatch.Hex;
+        _themeService.SetCustomAccent(swatch.Hex);
+        SyncAppearanceSelection(_themeService.CurrentTheme, CustomAccentHex);
     }
 
     [RelayCommand]
-    private void PickCustomAccentColor()
+    private void AddCustomAccentSwatch()
     {
-        var dlg = new ColorPickerDialog(CustomAccentHex, "Pick Custom Accent Color")
+        var dlg = new ColorPickerDialog(CustomAccentHex, "Add Custom Accent Swatch", showNameInput: true, initialName: "Custom Accent")
         {
             Owner = Application.Current?.MainWindow
         };
 
         if (dlg.ShowDialog() == true)
         {
+            var newModel = new ColorSwatchItem
+            {
+                Id = Guid.NewGuid().ToString("N")[..8],
+                Name = dlg.SwatchName,
+                Hex = dlg.SelectedHex
+            };
+            var vmItem = new AccentSwatchViewModel(newModel);
+            AccentSwatches.Add(vmItem);
             CustomAccentHex = dlg.SelectedHex;
             _themeService.SetCustomAccent(dlg.SelectedHex);
-            SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
+            PersistAccentSwatches();
+            SyncAppearanceSelection(_themeService.CurrentTheme, CustomAccentHex);
         }
+    }
+
+    [RelayCommand]
+    private void EditAccentSwatch(AccentSwatchViewModel? swatch)
+    {
+        if (swatch is null) return;
+        var dlg = new ColorPickerDialog(swatch.Hex, $"Edit Accent — {swatch.Name}", showNameInput: true, initialName: swatch.Name)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dlg.ShowDialog() == true)
+        {
+            swatch.Model.Name = dlg.SwatchName;
+            swatch.Model.Hex = dlg.SelectedHex;
+            swatch.SyncFromModel();
+            CustomAccentHex = dlg.SelectedHex;
+            _themeService.SetCustomAccent(dlg.SelectedHex);
+            PersistAccentSwatches();
+            SyncAppearanceSelection(_themeService.CurrentTheme, CustomAccentHex);
+        }
+    }
+
+    [RelayCommand]
+    private void DeleteAccentSwatch(AccentSwatchViewModel? swatch)
+    {
+        if (swatch is null || AccentSwatches.Count <= 1) return;
+        AccentSwatches.Remove(swatch);
+        PersistAccentSwatches();
+        SyncAppearanceSelection(_themeService.CurrentTheme, CustomAccentHex);
+    }
+
+    public void ReorderAccentSwatch(AccentSwatchViewModel source, AccentSwatchViewModel target)
+    {
+        int oldIdx = AccentSwatches.IndexOf(source);
+        int newIdx = AccentSwatches.IndexOf(target);
+        if (oldIdx < 0 || newIdx < 0 || oldIdx == newIdx) return;
+
+        AccentSwatches.Move(oldIdx, newIdx);
+        PersistAccentSwatches();
+    }
+
+    [RelayCommand]
+    private void ResetAccentSwatches()
+    {
+        SyncAccentSwatches(ColorSwatchItem.CreateDefaultAccents());
+        CustomAccentHex = AccentSwatches[0].Hex;
+        _themeService.SetAccent(AppAccentId.MonochromeSilver);
+        PersistAccentSwatches();
+        SyncAppearanceSelection(_themeService.CurrentTheme, CustomAccentHex);
+    }
+
+    [RelayCommand]
+    private void OpenRoamingAppDataFolder()
+    {
+        OpenFolderSafe(RoamingAppDataDirectory);
+    }
+
+    [RelayCommand]
+    private void OpenProfilesFolder()
+    {
+        OpenFolderSafe(StorageDirectory);
+    }
+
+    [RelayCommand]
+    private void ClearCachedDriverInstallers()
+    {
+        var (filesDeleted, freedMb) = _ipc.ClearCachedDriverInstallers();
+        CacheStatusMessage = filesDeleted > 0
+            ? $"Cleared {filesDeleted} cached installer file(s) ({freedMb:0.00} MB freed) from %AppData%\\DSFlow\\Drivers\\."
+            : "Driver installer cache is already clean (0 files to remove).";
+    }
+
+    [RelayCommand]
+    private void ScanControllersNow()
+    {
+        _ipc.TriggerRescan();
+        TroubleshootingStatus = "Triggered USB & Bluetooth HID controller rescan.";
+    }
+
+    [RelayCommand]
+    private void ResetAllVirtualControllers()
+    {
+        _ipc.DisconnectAllVirtualControllers();
+        TroubleshootingStatus = "Disconnected all virtual ViGEm controllers cleanly (0 ghost controllers active).";
+    }
+
+    [RelayCommand]
+    private void RetryViGEmDetection()
+    {
+        _ipc.RetryViGEmDetection();
+        TroubleshootingStatus = _ipc.Telemetry.ViGEmDriverInstalled
+            ? "ViGEmBus driver detected and ready."
+            : _ipc.Telemetry.ViGEmDriverMessage;
+    }
+
+    [RelayCommand]
+    private void RecalibrateGyroNow()
+    {
+        _ipc.BeginGyroCalibration();
+        TroubleshootingStatus = "Started 120-frame gyro zero-bias calibration. Keep controller flat and still.";
+    }
+
+    private static void OpenFolderSafe(string path)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true
+            });
+        }
+        catch { /* ignore */ }
     }
 
     [RelayCommand]

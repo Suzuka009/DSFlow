@@ -44,6 +44,13 @@ public sealed class ColorSwatchItem
         new() { Id = "electric-cyan", Name = "Electric Cyan", Hex = "#00E5FF" },
         new() { Id = "pure-white", Name = "Pure White", Hex = "#FFFFFF" }
     ];
+    public static List<ColorSwatchItem> CreateDefaultAccents() =>
+    [
+        new() { Id = "accent-silver", Name = "Monochrome Silver", Hex = "#DCE1EA" },
+        new() { Id = "accent-ice", Name = "Ice Blue", Hex = "#7AA8E8" },
+        new() { Id = "accent-emerald", Name = "Muted Emerald", Hex = "#5CC491" },
+        new() { Id = "accent-amber", Name = "Warm Amber", Hex = "#E0A458" }
+    ];
 }
 
 /// <summary>
@@ -71,8 +78,10 @@ public sealed class AppSettings
     public OverlayCornerPosition OverlayPosition { get; set; } = OverlayCornerPosition.TopRight;
     public bool ShowTrayBalloonOnConnect { get; set; } = false;
 
-    // Auto-Updater & Customization
+    // Auto-Updater, Multi-Controller & Customization
     public bool AutoCheckUpdatesOnStartup { get; set; } = true;
     public bool AutoSelectEmulationTarget { get; set; } = true;
+    public bool AutoCombineJoyConPair { get; set; } = true;
     public List<ColorSwatchItem> CustomColorSwatches { get; set; } = ColorSwatchItem.CreateDefaults();
+    public List<ColorSwatchItem> CustomAccentSwatches { get; set; } = ColorSwatchItem.CreateDefaultAccents();
 }

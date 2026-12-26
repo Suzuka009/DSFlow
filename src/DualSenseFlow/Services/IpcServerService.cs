@@ -219,6 +219,39 @@ public sealed class IpcServerService : IDisposable
                 return OkPayload(BuildTelemetrySnapshot());
             }
 
+            case "ReorderPlayerSlots":
+            {
+                var p = DeserializePayload<ReorderSlotsPayload>(req.PayloadJson);
+                if (p is null) return new IpcResponse(false, Error: "Missing reorder payload.");
+                _coordinator.ReorderPlayerSlots(p.FromSlot, p.ToSlot);
+                return OkPayload(BuildFullSnapshot());
+            }
+
+            case "SplitJoyConPair":
+            {
+                int slot = DeserializePayload<int>(req.PayloadJson);
+                _coordinator.SplitJoyConPair(slot);
+                return OkPayload(BuildFullSnapshot());
+            }
+
+            case "CombineJoyConPair":
+            {
+                _coordinator.CombineJoyConPair();
+                return OkPayload(BuildFullSnapshot());
+            }
+
+            case "DisconnectAllVirtualControllers":
+            {
+                _coordinator.DisconnectAllVirtualControllers();
+                return OkPayload(BuildFullSnapshot());
+            }
+
+            case "ClearCachedDriverInstallers":
+            {
+                var (filesDeleted, freedMb) = _coordinator.DriverManager.ClearCachedInstallers();
+                return OkPayload(new ClearCacheResult(filesDeleted, freedMb));
+            }
+
             case "SetSlotEmulationTarget":
             {
                 var p = DeserializePayload<SlotEmulationPayload>(req.PayloadJson);
@@ -360,9 +393,16 @@ public sealed class IpcServerService : IDisposable
         s.OverlayPosition = incoming.OverlayPosition;
         s.AutoCheckUpdatesOnStartup = incoming.AutoCheckUpdatesOnStartup;
         s.AutoSelectEmulationTarget = incoming.AutoSelectEmulationTarget;
+        s.AutoCombineJoyConPair = incoming.AutoCombineJoyConPair;
+        _coordinator.SlotManager.AutoCombineJoyConPair = incoming.AutoCombineJoyConPair;
+
         if (incoming.CustomColorSwatches is { Count: > 0 })
         {
             s.CustomColorSwatches = incoming.CustomColorSwatches.Select(sw => sw.Clone()).ToList();
+        }
+        if (incoming.CustomAccentSwatches is { Count: > 0 })
+        {
+            s.CustomAccentSwatches = incoming.CustomAccentSwatches.Select(sw => sw.Clone()).ToList();
         }
 
         _coordinator.ProfileStorage.SaveSettings();
@@ -388,18 +428,35 @@ public sealed class IpcServerService : IDisposable
             EmulationTarget: s.EmulationTarget,
             ActiveVirtualTarget: s.ActiveVirtualTarget,
             Capabilities: s.Capabilities,
-            SwitchColors: s.SwitchColors)).ToList();
+            SwitchColors: s.SwitchColors,
+            Input: s.IsConnected ? s.LatestInput : DualSenseInputState.Neutral,
+            PacketsReceived: s.IsConnected ? s.PacketsReceived : 0,
+            PollingRateHz: s.IsConnected ? s.PollingRateHz : 0,
+            IsCombinedJoyConPair: s.IsCombinedJoyConPair,
+            SecondaryDeviceId: s.SecondaryDeviceId)).ToList();
 
-        bool anyConnected = activeSlot?.IsConnected == true || c.IsConnected;
-        var resolvedHw = activeSlot?.IsConnected == true
-            ? activeSlot.HardwareType
+        bool slotConnected = activeSlot?.IsConnected == true;
+        bool anyConnected = slotConnected || c.IsConnected;
+        var resolvedHw = slotConnected
+            ? activeSlot!.HardwareType
             : (c.IsConnected ? ControllerCatalog.IdentifyHardware(DualSenseConstants.VendorId, c.ProductId) : ControllerHardwareType.None);
         var resolvedFamily = ControllerCatalog.GetFamily(resolvedHw);
-        var resolvedName = activeSlot?.IsConnected == true ? activeSlot.ControllerName : c.ControllerName;
-        var resolvedConnType = activeSlot?.IsConnected == true ? activeSlot.ConnectionType : c.ConnectionType;
+        var resolvedName = slotConnected ? activeSlot!.ControllerName : c.ControllerName;
+        var resolvedConnType = slotConnected ? activeSlot!.ConnectionType : c.ConnectionType;
         var resolvedTarget = anyConnected
             ? (activeSlot?.EmulationTarget ?? EmulationTargetMode.Off)
             : EmulationTargetMode.Off;
+
+        // Strict active-player telemetry binding: NEVER bleed P1 DualSense data into P2 Switch/Xbox/DS4
+        DualSenseInputState activeInput = slotConnected
+            ? activeSlot!.LatestInput
+            : (c.IsConnected ? _coordinator.HidService.LatestInput : DualSenseInputState.Neutral);
+        double activePollingHz = slotConnected
+            ? activeSlot!.PollingRateHz
+            : (c.IsConnected ? _coordinator.HidService.PollingRateHz : 0);
+        long activePacketsRx = slotConnected
+            ? activeSlot!.PacketsReceived
+            : (c.IsConnected ? _coordinator.HidService.PacketsReceived : 0);
 
         string? pendingPackPrompt = anyConnected
             ? _coordinator.PackService.GetMissingPackIdForFamily(resolvedFamily)
@@ -412,25 +469,25 @@ public sealed class IpcServerService : IDisposable
             Connection: new ConnectionSnapshotDto(
                 IsConnected: anyConnected,
                 ConnectionType: resolvedConnType,
-                ProductId: activeSlot?.IsConnected == true ? activeSlot.ProductId : c.ProductId,
+                ProductId: slotConnected ? activeSlot!.ProductId : c.ProductId,
                 ControllerName: resolvedName,
-                DevicePath: activeSlot?.IsConnected == true ? activeSlot.DeviceId : c.DevicePath,
-                MacAddress: activeSlot?.IsConnected == true && !string.IsNullOrEmpty(activeSlot.MacAddress) ? activeSlot.MacAddress : c.MacAddress,
+                DevicePath: slotConnected ? activeSlot!.DeviceId : c.DevicePath,
+                MacAddress: slotConnected && !string.IsNullOrEmpty(activeSlot!.MacAddress) ? activeSlot.MacAddress : c.MacAddress,
                 MaxInputReportLength: c.MaxInputReportLength,
                 MaxOutputReportLength: c.MaxOutputReportLength,
                 HardwareType: resolvedHw,
                 Family: resolvedFamily,
-                AssignedPlayerSlot: activeSlot?.IsConnected == true ? activeSlot.SlotNumber : 0),
-            Input: _coordinator.HidService.LatestInput,
+                AssignedPlayerSlot: slotConnected ? activeSlot!.SlotNumber : 0),
+            Input: activeInput,
             LiveLightbarColor: _coordinator.RgbAnimation.CurrentColor,
             IsRgbPaused: _coordinator.RgbAnimation.IsPaused,
-            PollingRateHz: _coordinator.HidService.PollingRateHz,
-            PacketsReceived: _coordinator.HidService.PacketsReceived,
+            PollingRateHz: activePollingHz,
+            PacketsReceived: activePacketsRx,
             PacketsSent: _coordinator.HidService.PacketsSent,
             ViGEmDriverInstalled: _coordinator.ViGEm.IsDriverInstalled,
             ViGEmDriverMessage: _coordinator.ViGEm.DriverStatusMessage,
-            ViGEmActiveMode: activeSlot?.IsConnected == true
-                ? _coordinator.ViGEm.GetSlotActiveWireMode(activeSlot.SlotNumber)
+            ViGEmActiveMode: slotConnected
+                ? _coordinator.ViGEm.GetSlotActiveWireMode(activeSlot!.SlotNumber)
                 : VirtualControllerMode.Off,
             IsGyroAimActive: _coordinator.TouchpadGyro.IsGyroAimActive,
             IsCalibratingGyro: _coordinator.HidService.IsCalibratingGyro,
@@ -442,7 +499,9 @@ public sealed class IpcServerService : IDisposable
             Packs: _coordinator.PackService.GetAllPackStatuses(),
             Drivers: _coordinator.DriverManager.GetAllDriverStatuses(),
             PendingPackPromptId: pendingPackPrompt,
-            MissingDriverAlertId: missingDriverAlert);
+            MissingDriverAlertId: missingDriverAlert,
+            CanSplitJoyConPair: _coordinator.SlotManager.HasSeparableJoyConPair(),
+            CanCombineJoyCons: _coordinator.SlotManager.HasCombinableJoyCons());
     }
 
     private FullDaemonSnapshotDto BuildFullSnapshot() => new(
@@ -470,6 +529,8 @@ public sealed class IpcServerService : IDisposable
     public sealed record RumblePayload(byte Left, byte Right);
     public sealed record ProfileMetadataPayload(string Id, string Name, string Description);
     public sealed record SlotEmulationPayload(int SlotNumber, EmulationTargetMode Target);
+    public sealed record ReorderSlotsPayload(int FromSlot, int ToSlot);
+    public sealed record ClearCacheResult(int FilesDeleted, double FreedMb);
     public sealed record SwitchColorPayload(int SlotNumber, SwitchControllerColors Colors);
     public sealed record SwitchColorResetResult(bool Ok, SwitchControllerColors Colors, string Message);
 }

@@ -52,7 +52,12 @@ public sealed record PlayerSlotSnapshotDto(
     EmulationTargetMode EmulationTarget,
     VirtualControllerMode ActiveVirtualTarget,
     ControllerCapabilities Capabilities,
-    SwitchControllerColors? SwitchColors);
+    SwitchControllerColors? SwitchColors,
+    DualSenseInputState Input = default,
+    long PacketsReceived = 0,
+    double PollingRateHz = 0,
+    bool IsCombinedJoyConPair = false,
+    string SecondaryDeviceId = "");
 
 public sealed record TelemetrySnapshotDto(
     ConnectionSnapshotDto Connection,
@@ -75,7 +80,9 @@ public sealed record TelemetrySnapshotDto(
     List<ControllerPackStatusDto>? Packs = null,
     List<DriverStatusDto>? Drivers = null,
     string? PendingPackPromptId = null,
-    string? MissingDriverAlertId = null);
+    string? MissingDriverAlertId = null,
+    bool CanSplitJoyConPair = false,
+    bool CanCombineJoyCons = false);
 
 public sealed record FullDaemonSnapshotDto(
     TelemetrySnapshotDto Telemetry,

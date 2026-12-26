@@ -39,6 +39,13 @@ public sealed class ProfileStorageService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "DSFlow");
 
+    /// <summary>
+    /// Centralized Roaming AppData folder (%AppData%\DSFlow) for Controller Packs and Driver caches.
+    /// </summary>
+    public static string DefaultRoamingDataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "DSFlow");
+
     public static string LegacyDataDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "DualSenseFlow");
@@ -79,6 +86,8 @@ public sealed class ProfileStorageService
                 {
                     if (parsed.CustomColorSwatches is null || parsed.CustomColorSwatches.Count == 0)
                         parsed.CustomColorSwatches = ColorSwatchItem.CreateDefaults();
+                    if (parsed.CustomAccentSwatches is null || parsed.CustomAccentSwatches.Count == 0)
+                        parsed.CustomAccentSwatches = ColorSwatchItem.CreateDefaultAccents();
                     Settings = parsed;
                     return;
                 }

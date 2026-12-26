@@ -1,6 +1,7 @@
 <Window x:Class="DualSenseFlow.Controls.ColorPickerDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:DualSenseFlow.Controls"
         Title="Color Picker"
         Width="420"
         SizeToContent="Height"
@@ -140,22 +141,31 @@
                         Click="OnEyedropperClick" />
             </Grid>
 
-            <!-- RGB Numeric Sliders -->
+            <!-- RGB Numeric Sliders (Inline-Editable Readouts) -->
             <Grid Margin="0,0,0,4">
-                <TextBlock Text="Red" Style="{StaticResource FieldLabelStyle}" />
-                <TextBlock x:Name="RedValueText" Text="0" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Red" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                <ctrl:EditableNumericReadout x:Name="RedValueReadout"
+                                             HorizontalAlignment="Right"
+                                             Minimum="0" Maximum="255" FormatString="0" IsInteger="True"
+                                             Value="{Binding Value, ElementName=RedSlider, Mode=TwoWay}" />
             </Grid>
             <Slider x:Name="RedSlider" Minimum="0" Maximum="255" Margin="0,0,0,8" ValueChanged="OnRgbSliderChanged" />
 
             <Grid Margin="0,0,0,4">
-                <TextBlock Text="Green" Style="{StaticResource FieldLabelStyle}" />
-                <TextBlock x:Name="GreenValueText" Text="112" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Green" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                <ctrl:EditableNumericReadout x:Name="GreenValueReadout"
+                                             HorizontalAlignment="Right"
+                                             Minimum="0" Maximum="255" FormatString="0" IsInteger="True"
+                                             Value="{Binding Value, ElementName=GreenSlider, Mode=TwoWay}" />
             </Grid>
             <Slider x:Name="GreenSlider" Minimum="0" Maximum="255" Margin="0,0,0,8" ValueChanged="OnRgbSliderChanged" />
 
             <Grid Margin="0,0,0,4">
-                <TextBlock Text="Blue" Style="{StaticResource FieldLabelStyle}" />
-                <TextBlock x:Name="BlueValueText" Text="255" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Blue" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" />
+                <ctrl:EditableNumericReadout x:Name="BlueValueReadout"
+                                             HorizontalAlignment="Right"
+                                             Minimum="0" Maximum="255" FormatString="0" IsInteger="True"
+                                             Value="{Binding Value, ElementName=BlueSlider, Mode=TwoWay}" />
             </Grid>
             <Slider x:Name="BlueSlider" Minimum="0" Maximum="255" Margin="0,0,0,10" ValueChanged="OnRgbSliderChanged" />
 

@@ -3,11 +3,20 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DualSenseFlow.Core.Drivers;
+using DualSenseFlow.Core.Hid;
 using DualSenseFlow.Core.Ipc;
 using DualSenseFlow.Core.Models;
+using DualSenseFlow.Core.Packs;
 using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
+
+public enum RowContextualActionKind
+{
+    None = 0,
+    InstallDriver = 1,
+    InstallPack = 2
+}
 
 public sealed partial class PlayerEmulationRowItem : ObservableObject
 {
@@ -16,11 +25,21 @@ public sealed partial class PlayerEmulationRowItem : ObservableObject
 
     public int SlotNumber { get; }
     public string SlotBadge => $"P{SlotNumber}";
+    public string DropHintText => $"Drop here to reorder (P{SlotNumber})";
 
     [ObservableProperty] private bool _isConnected;
-    [ObservableProperty] private string _controllerName = "Empty Slot";
-    [ObservableProperty] private string _familyLabel = "—";
+    [ObservableProperty] private bool _isCombinedJoyConPair;
+    [ObservableProperty] private string _controllerName = "Empty Slot — Connect any controller";
+    [ObservableProperty] private string _subtitleLine = "Standby • Drag another slot here to reassign";
     [ObservableProperty] private EmulationTargetMode _selectedTarget = EmulationTargetMode.Off;
+    [ObservableProperty] private bool _isDropTarget;
+
+    // Smart Per-Row Contextual Action (Missing ViGEmBus driver OR Missing Brand Controller Pack)
+    [ObservableProperty] private bool _hasContextualIssue;
+    [ObservableProperty] private string _issueBadgeText = string.Empty;
+    [ObservableProperty] private string _actionButtonText = string.Empty;
+    public RowContextualActionKind ActionKind { get; private set; } = RowContextualActionKind.None;
+    public string ActionTargetId { get; private set; } = string.Empty;
 
     public IReadOnlyList<EmulationTargetDescriptor> AllTargets { get; } = ControllerCatalog.AllEmulationTargets;
 
@@ -42,15 +61,75 @@ public sealed partial class PlayerEmulationRowItem : ObservableObject
         _onTargetChanged = onTargetChanged;
     }
 
-    public void UpdateFromSnapshot(PlayerSlotSnapshotDto dto)
+    public void UpdateFromSnapshot(
+        PlayerSlotSnapshotDto dto,
+        bool vigemInstalled,
+        IReadOnlyList<ControllerPackStatusDto>? packs)
     {
         _syncing = true;
         try
         {
             IsConnected = dto.IsConnected;
+            IsCombinedJoyConPair = dto.IsCombinedJoyConPair;
             ControllerName = dto.IsConnected ? dto.ControllerName : "Empty Slot — Connect any controller";
-            FamilyLabel = dto.IsConnected ? dto.Family.ToString() : "—";
             SelectedTarget = dto.IsConnected ? dto.EmulationTarget : EmulationTargetMode.Off;
+
+            var desc = ControllerCatalog.GetDescriptor(SelectedTarget);
+            if (dto.IsConnected)
+            {
+                string connLabel = dto.ConnectionType switch
+                {
+                    ConnectionType.Usb => "USB",
+                    ConnectionType.Bluetooth => "Bluetooth",
+                    _ => "Connected"
+                };
+                string emuLabel = SelectedTarget == EmulationTargetMode.Off
+                    ? "Emulation: Off"
+                    : $"Emulation: {desc.DisplayName}";
+                SubtitleLine = $"{dto.Family} ({connLabel})  •  {emuLabel}";
+            }
+            else
+            {
+                SubtitleLine = "Standby • Drag any player row here to reorder";
+            }
+
+            // Determine per-row contextual status badge + one-click action
+            HasContextualIssue = false;
+            IssueBadgeText = string.Empty;
+            ActionButtonText = string.Empty;
+            ActionKind = RowContextualActionKind.None;
+            ActionTargetId = string.Empty;
+
+            if (dto.IsConnected)
+            {
+                if (!vigemInstalled && SelectedTarget != EmulationTargetMode.Off)
+                {
+                    HasContextualIssue = true;
+                    IssueBadgeText = "Driver Required";
+                    ActionButtonText = "Install Driver";
+                    ActionKind = RowContextualActionKind.InstallDriver;
+                    ActionTargetId = DriverCatalog.ViGEmBusId;
+                }
+                else
+                {
+                    var brandPack = ControllerPackCatalog.FindForFamily(dto.Family);
+                    if (brandPack is not null)
+                    {
+                        var packStatus = packs?.FirstOrDefault(p => string.Equals(p.Id, brandPack.Id, StringComparison.OrdinalIgnoreCase));
+                        if (packStatus is not null && !packStatus.IsInstalled)
+                        {
+                            HasContextualIssue = true;
+                            IssueBadgeText = packStatus.IsDownloading
+                                ? $"Installing Pack ({packStatus.DownloadProgressPercent:0}%)"
+                                : $"{dto.Family} Pack Missing";
+                            ActionButtonText = packStatus.IsDownloading ? "Installing..." : "Install Pack";
+                            ActionKind = RowContextualActionKind.InstallPack;
+                            ActionTargetId = brandPack.Id;
+                        }
+                    }
+                }
+            }
+
             OnPropertyChanged(nameof(SelectedDescriptor));
         }
         finally
@@ -89,8 +168,11 @@ public sealed partial class EmulationViewModel : ObservableObject
     [ObservableProperty] private EmulationTargetDescriptor? _selectedSwitchTarget;
 
     [ObservableProperty] private bool _autoSelectEmulationTarget = true;
+    [ObservableProperty] private bool _autoCombineJoyConPair = true;
     [ObservableProperty] private bool _forwardEmulatedRumble = true;
     [ObservableProperty] private int _activePlayerSlot = 1;
+    [ObservableProperty] private bool _canSplitJoyConPair;
+    [ObservableProperty] private bool _canCombineJoyCons;
 
     public EmulationViewModel(IpcClientService ipc)
     {
@@ -110,6 +192,7 @@ public sealed partial class EmulationViewModel : ObservableObject
         try
         {
             AutoSelectEmulationTarget = _ipc.Settings.AutoSelectEmulationTarget;
+            AutoCombineJoyConPair = _ipc.Settings.AutoCombineJoyConPair;
             ForwardEmulatedRumble = _ipc.ActiveProfile.Haptics.ForwardEmulatedRumble;
             RefreshDriverStatus();
         }
@@ -125,6 +208,8 @@ public sealed partial class EmulationViewModel : ObservableObject
         IsViGEmInstalled = t.ViGEmDriverInstalled;
         DriverStatusMessage = t.ViGEmDriverMessage;
         ActivePlayerSlot = t.SelectedPlayerSlot;
+        CanSplitJoyConPair = t.CanSplitJoyConPair;
+        CanCombineJoyCons = t.CanCombineJoyCons;
 
         var vigemDrv = t.Drivers?.FirstOrDefault(d => string.Equals(d.Id, DriverCatalog.ViGEmBusId, StringComparison.OrdinalIgnoreCase));
         if (vigemDrv is not null)
@@ -155,9 +240,64 @@ public sealed partial class EmulationViewModel : ObservableObject
             {
                 var snap = t.Players.FirstOrDefault(p => p.SlotNumber == row.SlotNumber);
                 if (snap is not null)
-                    row.UpdateFromSnapshot(snap);
+                    row.UpdateFromSnapshot(snap, IsViGEmInstalled, t.Packs);
             }
         }
+    }
+
+    public void SetDropTargetSlot(int? slotNumber)
+    {
+        foreach (var row in PlayerRows)
+        {
+            row.IsDropTarget = slotNumber.HasValue && row.SlotNumber == slotNumber.Value;
+        }
+    }
+
+    public void ReorderPlayerSlots(int fromSlot, int toSlot)
+    {
+        SetDropTargetSlot(null);
+        if (fromSlot == toSlot || fromSlot is < 1 or > 4 || toSlot is < 1 or > 4)
+            return;
+
+        _ipc.ReorderPlayerSlots(fromSlot, toSlot);
+        RefreshDriverStatus();
+    }
+
+    [RelayCommand]
+    private void ExecuteRowAction(PlayerEmulationRowItem? row)
+    {
+        if (row is null || !row.HasContextualIssue)
+            return;
+
+        if (row.ActionKind == RowContextualActionKind.InstallDriver)
+        {
+            InstallViGEmBusAuto();
+        }
+        else if (row.ActionKind == RowContextualActionKind.InstallPack && !string.IsNullOrWhiteSpace(row.ActionTargetId))
+        {
+            _ipc.DownloadPack(row.ActionTargetId);
+            RefreshDriverStatus();
+        }
+    }
+
+    [RelayCommand]
+    private void SplitJoyConPair()
+    {
+        var pairSlot = _ipc.Telemetry.Players?.FirstOrDefault(p => p.IsCombinedJoyConPair);
+        if (pairSlot is not null)
+        {
+            _ipc.SplitJoyConPair(pairSlot.SlotNumber);
+            AutoCombineJoyConPair = false;
+            RefreshDriverStatus();
+        }
+    }
+
+    [RelayCommand]
+    private void CombineJoyConPair()
+    {
+        _ipc.CombineJoyConPair();
+        AutoCombineJoyConPair = true;
+        RefreshDriverStatus();
     }
 
     private void SyncGroupDropdowns(EmulationTargetMode target)
@@ -224,6 +364,13 @@ public sealed partial class EmulationViewModel : ObservableObject
     {
         if (_isLoading) return;
         _ipc.Settings.AutoSelectEmulationTarget = value;
+        _ipc.PushAppSettings();
+    }
+
+    partial void OnAutoCombineJoyConPairChanged(bool value)
+    {
+        if (_isLoading) return;
+        _ipc.Settings.AutoCombineJoyConPair = value;
         _ipc.PushAppSettings();
     }
 

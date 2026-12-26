@@ -220,9 +220,6 @@ public partial class ColorPickerDialog : Window
             RedSlider.Value = r;
             GreenSlider.Value = g;
             BlueSlider.Value = b;
-            RedValueText.Text = r.ToString();
-            GreenValueText.Text = g.ToString();
-            BlueValueText.Text = b.ToString();
             if (!skipHexText) HexInput.Text = SelectedHex;
 
             HsvSummaryText.Text = $"HSV: {_hue:0}°, {_sat * 100:0}%, {_val * 100:0}%";

@@ -2,18 +2,21 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.4.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.4.1, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
 
-## What's New in v1.4.0
+## What's New in v1.4.1
 
-- **Multi-Controller Architecture & 4-Player Local Co-Op**:
-  - Supports **PlayStation** (PS5 DualSense / Edge, PS4 DS4, PS3, PS2, PS1), **Xbox** (Series X|S, One, 360, Original), and **Nintendo Switch** (Pro Controller & Joy-Con L/R/Dual) with manufacturer-grouped Emulation dropdowns, dynamic 1:1 vector visualizers, context-aware sidebar tabs, automatic `Off` on disconnect (zero ghost controllers), and connection-order **Player 1–4** slot assignment.
-- **Nintendo Switch SPI Flash Color Customization**: Reads & backs up factory Joy-Con / Pro Controller colors (`0x6050`) automatically on connect, edits Body/Buttons/Grips, flashes directly to SPI Flash, and restores factory colors in one click.
-- **On-Demand Controller Packs & Smart Driver Manager**: Lightweight downloadable packs in `%LocalAppData%\DSFlow\Packs\` plus one-click silent installer & updater for `ViGEmBus`, `HidHide`, and `BthPS3`.
-- **UI/UX, Diagnostics & Fullscreen Overlay**:
-  - Modern tactile global Sliders, redesigned ComboBoxes, globally hidden scrollbars, floating Cloud ToolTips, inline click-to-edit slider readouts, Custom HEX Accent Color Picker, and drag-and-drop customizable Quick Color Swatches with Screen Eyedropper.
-  - **Live Analog Stick & Drift Tester** with 360° Circularity Test and Auto-Set Deadzone, **High-DPI Dynamic Battery % System Tray Icon**, and click-through **Fullscreen Battery Overlay Toasts**.
-- **Ultra-Low-RAM Zero-WPF Daemon & Exact-Path Auto-Updater**: Runs at ~4–8 MB in the background, drops WPF/DirectX RAM to **0 MB** on close/minimize, and updates `DSFlow.exe` cleanly in its exact original path.
+- **Critical ViGEm & Virtual Device Stability Fix**:
+  - Strict multi-layer Windows PnP + HID virtual device exclusion (`cfgmgr32.dll` parent tree inspection + path/manufacturer/product checks) prevents ViGEm virtual DS4/Xbox pads from ever echoing back as physical controllers.
+  - Added 350ms `WM_DEVICECHANGE` debounce, per-device disconnect circuit breaker, zero-physical-device guard (auto-disconnects ViGEm when 0 physical controllers are attached), single-instance `Global\DSFlow_Daemon_Mutex`, and guaranteed `ProcessExit` / `UnhandledException` cleanup.
+- **Live Controller Visualizer & Strict Per-Player Telemetry**:
+  - Real-time input readers for **PlayStation** (DualSense / Edge / DS4), **Xbox** (XInput), and **Nintendo Switch** (Pro & Joy-Con L/R/Combined Pair + 6-axis IMU).
+  - Strict active-player telemetry binding across Dashboard, Stick Drift Tester, and Sidebar with instant state reset on player switch and hardware-adaptive labels.
+  - Accurate idle-only **Stick Drift Detection**: distinguishes **`Healthy`**, **`Active / Moving`**, and resting **`Stick Drift Detected`** with zero false warnings during normal stick movement or 360° Circularity Tests.
+- **Auto-Combined Joy-Con (L + R) Pair & Drag-and-Drop Multi-Player Slots**:
+  - Automatically combines Left + Right Joy-Cons into a single unified dual-stick **Player 1** with manual **Split / Combine** toggle, interactive Drag & Drop `P1–P4` slot reordering with dashed accent drop indicator, clean emulation dropdown labels, and per-row one-click **Install Driver / Install Pack** actions.
+- **UI/UX Overhaul & Centralized `%AppData%\DSFlow\` Storage**:
+  - Categorized **Settings & Tray** sidebar with instant search, full **Custom Accent Color** swatch studio (`+` Color Picker, Eyedropper, drag-and-drop reorder, Reset), Proposal 02 Crisp White dropdown chevrons, Modern Crisp White Glowing Pill Sliders (protected via `Themes/ControlOverrides.xaml`), and centralized `%AppData%\DSFlow\` storage for Packs & Driver installers.
 
 ## Core Features
 

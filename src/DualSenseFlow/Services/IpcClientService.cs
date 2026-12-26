@@ -345,6 +345,58 @@ public sealed class IpcClientService : IDisposable
         }
     }
 
+    public void ReorderPlayerSlots(int fromSlot, int toSlot)
+    {
+        var resp = SendCommand("ReorderPlayerSlots", new IpcServerService.ReorderSlotsPayload(fromSlot, toSlot));
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var full = JsonSerializer.Deserialize<FullDaemonSnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (full is not null) ApplyFullSnapshot(full);
+        }
+    }
+
+    public void SplitJoyConPair(int slotNumber)
+    {
+        var resp = SendCommand("SplitJoyConPair", slotNumber);
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var full = JsonSerializer.Deserialize<FullDaemonSnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (full is not null) ApplyFullSnapshot(full);
+        }
+    }
+
+    public void CombineJoyConPair()
+    {
+        var resp = SendCommand("CombineJoyConPair");
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var full = JsonSerializer.Deserialize<FullDaemonSnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (full is not null) ApplyFullSnapshot(full);
+        }
+    }
+
+    public void DisconnectAllVirtualControllers()
+    {
+        var resp = SendCommand("DisconnectAllVirtualControllers");
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var full = JsonSerializer.Deserialize<FullDaemonSnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (full is not null) ApplyFullSnapshot(full);
+        }
+    }
+
+    public (int FilesDeleted, double FreedMb) ClearCachedDriverInstallers()
+    {
+        var resp = SendCommand("ClearCachedDriverInstallers");
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var result = JsonSerializer.Deserialize<IpcServerService.ClearCacheResult>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (result is not null)
+                return (result.FilesDeleted, result.FreedMb);
+        }
+        return (0, 0);
+    }
+
     public (bool Ok, string Message) ApplySwitchColors(int slotNumber, SwitchControllerColors colors)
     {
         var resp = SendCommand("ApplySwitchColors", new IpcServerService.SwitchColorPayload(slotNumber, colors));

@@ -78,6 +78,11 @@ public sealed class DualSenseHidService : IDisposable
     public event Action<DualSenseInputState>? InputReceived;
     public event Action? GyroCalibrationCompleted;
 
+    private long _pendingDebounceScanAtMs;
+    private int _rapidDisconnectCount;
+    private long _rapidDisconnectWindowStartMs;
+    private long _reconnectCooldownUntilMs;
+
     public void Start()
     {
         if (_serviceCts is not null)
@@ -93,7 +98,8 @@ public sealed class DualSenseHidService : IDisposable
         if (_disposed || _serviceCts is null || _serviceCts.IsCancellationRequested)
             return;
 
-        _ = Task.Run(TryConnectIfDisconnected);
+        Interlocked.Exchange(ref _reconnectCooldownUntilMs, 0);
+        Interlocked.Exchange(ref _pendingDebounceScanAtMs, Environment.TickCount64 + 150);
     }
 
     private void OnDeviceListChanged(object? sender, DeviceListChangedEventArgs e)
@@ -103,7 +109,8 @@ public sealed class DualSenseHidService : IDisposable
 
         if (!IsConnected)
         {
-            _ = Task.Run(TryConnectIfDisconnected);
+            // Debounce WM_DEVICECHANGE bursts by 350ms to avoid connect/disconnect storms
+            Interlocked.Exchange(ref _pendingDebounceScanAtMs, Environment.TickCount64 + 350);
         }
     }
 
@@ -112,14 +119,27 @@ public sealed class DualSenseHidService : IDisposable
         // Initial scan immediately on boot
         TryConnectIfDisconnected();
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));
+        long lastPeriodicMs = Environment.TickCount64;
         try
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
-                if (!IsConnected)
+                long now = Environment.TickCount64;
+                long pending = Interlocked.Read(ref _pendingDebounceScanAtMs);
+
+                if (pending > 0 && now >= pending)
                 {
-                    TryConnectIfDisconnected();
+                    Interlocked.Exchange(ref _pendingDebounceScanAtMs, 0);
+                    lastPeriodicMs = now;
+                    if (!IsConnected)
+                        TryConnectIfDisconnected();
+                }
+                else if (now - lastPeriodicMs >= 1600)
+                {
+                    lastPeriodicMs = now;
+                    if (!IsConnected)
+                        TryConnectIfDisconnected();
                 }
             }
         }
@@ -131,6 +151,9 @@ public sealed class DualSenseHidService : IDisposable
 
     private void TryConnectIfDisconnected()
     {
+        if (Environment.TickCount64 < Interlocked.Read(ref _reconnectCooldownUntilMs))
+            return;
+
         lock (_streamLock)
         {
             if (_disposed || _activeStream is not null)
@@ -206,6 +229,7 @@ public sealed class DualSenseHidService : IDisposable
         {
             var devices = DeviceList.Local.GetHidDevices(DualSenseConstants.VendorId)
                 .Where(d => DualSenseConstants.IsSupportedProductId(d.ProductID))
+                .Where(d => !WindowsPnpDeviceInspector.IsVirtualHidDevice(d))
                 .Where(d =>
                 {
                     try
@@ -362,6 +386,22 @@ public sealed class DualSenseHidService : IDisposable
             {
                 CleanupActiveStreamUnsafe();
                 changed = true;
+
+                long now = Environment.TickCount64;
+                if (now - _rapidDisconnectWindowStartMs > 10_000)
+                {
+                    _rapidDisconnectWindowStartMs = now;
+                    _rapidDisconnectCount = 1;
+                }
+                else
+                {
+                    _rapidDisconnectCount++;
+                    if (_rapidDisconnectCount >= 4)
+                    {
+                        Interlocked.Exchange(ref _reconnectCooldownUntilMs, now + 8_000);
+                        _rapidDisconnectCount = 0;
+                    }
+                }
             }
         }
 

@@ -119,6 +119,8 @@ public sealed class ViGEmService : IDisposable
 
         lock (_lock)
         {
+            if (_disposed) return;
+
             var slot = _slots[slotNumber - 1];
             if (slot.PhysicalConnected == connected)
                 return;
@@ -137,6 +139,7 @@ public sealed class ViGEmService : IDisposable
                 // Auto-set to Off when disconnected so zero ghost virtual controllers remain attached
                 slot.DesiredTarget = EmulationTargetMode.Off;
                 DisconnectVirtualTargetLocked(slot);
+                ReleaseClientIfNoPhysicalDevicesLocked();
                 changed = true;
             }
         }
@@ -154,20 +157,65 @@ public sealed class ViGEmService : IDisposable
 
         lock (_lock)
         {
-            var slot = _slots[slotNumber - 1];
-            slot.DesiredTarget = target;
+            if (_disposed) return;
 
-            if (!slot.PhysicalConnected || target == EmulationTargetMode.Off)
+            var slot = _slots[slotNumber - 1];
+            // Strict Zero-Physical-Device Guard: never allow an active target on an empty slot
+            if (!slot.PhysicalConnected)
             {
+                slot.DesiredTarget = EmulationTargetMode.Off;
                 DisconnectVirtualTargetLocked(slot);
+                ReleaseClientIfNoPhysicalDevicesLocked();
             }
             else
             {
-                ConnectVirtualTargetLocked(slotNumber, target);
+                slot.DesiredTarget = target;
+                if (target == EmulationTargetMode.Off)
+                {
+                    DisconnectVirtualTargetLocked(slot);
+                }
+                else
+                {
+                    ConnectVirtualTargetLocked(slotNumber, target);
+                }
             }
         }
 
         StatusChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Immediately disconnects and disposes every virtual controller across all 4 slots and
+    /// releases the ViGEmBus client handle cleanly.
+    /// </summary>
+    public void DisconnectAllVirtualControllers()
+    {
+        lock (_lock)
+        {
+            foreach (var slot in _slots)
+            {
+                slot.DesiredTarget = EmulationTargetMode.Off;
+                DisconnectVirtualTargetLocked(slot);
+            }
+            ReleaseClientLocked();
+        }
+        StatusChanged?.Invoke();
+    }
+
+    public bool HasAnyActiveVirtualXbox()
+    {
+        lock (_lock)
+        {
+            return _slots.Any(s => s.Xbox360 is not null);
+        }
+    }
+
+    public bool HasAnyActiveVirtualController()
+    {
+        lock (_lock)
+        {
+            return _slots.Any(s => s.Xbox360 is not null || s.Ds4 is not null);
+        }
     }
 
     public VirtualControllerMode GetSlotActiveWireMode(int slotNumber)
@@ -192,10 +240,36 @@ public sealed class ViGEmService : IDisposable
         }
     }
 
+    private void ReleaseClientIfNoPhysicalDevicesLocked()
+    {
+        if (_slots.All(s => !s.PhysicalConnected))
+        {
+            foreach (var slot in _slots)
+            {
+                slot.DesiredTarget = EmulationTargetMode.Off;
+                DisconnectVirtualTargetLocked(slot);
+            }
+            ReleaseClientLocked();
+        }
+    }
+
+    private void ReleaseClientLocked()
+    {
+        if (_client is not null)
+        {
+            try { _client.Dispose(); } catch { /* ignore */ }
+            _client = null;
+        }
+    }
+
     private void ConnectVirtualTargetLocked(int slotNumber, EmulationTargetMode target)
     {
         var slot = _slots[slotNumber - 1];
         DisconnectVirtualTargetLocked(slot);
+
+        // Strict guard: never spawn a virtual controller when no physical controller owns this slot
+        if (!slot.PhysicalConnected || _disposed)
+            return;
 
         var wireMode = ControllerCatalog.ToUnderlyingViGEmMode(target);
         if (wireMode == VirtualControllerMode.Off)

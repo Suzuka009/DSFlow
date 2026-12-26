@@ -72,8 +72,11 @@ public sealed class ControllerCoordinatorService : IDisposable
         StartupRegistry = startupRegistry;
         SlotManager = slotManager ?? new PlayerSlotManager();
         SwitchSpi = switchSpi ?? new SwitchSpiColorService(profileStorage.StorageDirectory);
-        MultiScanner = multiScanner ?? new MultiControllerScannerService(SlotManager, SwitchSpi);
-        PackService = packService ?? new ControllerPackService(profileStorage.StorageDirectory);
+        MultiScanner = multiScanner ?? new MultiControllerScannerService(
+            SlotManager,
+            SwitchSpi,
+            hasActiveVirtualXbox: () => ViGEm.HasAnyActiveVirtualXbox());
+        PackService = packService ?? new ControllerPackService();
         DriverManager = driverManager ?? new DriverManagerService(viGEm);
         OverlayService = overlayService ?? new BatteryOverlayService();
 
@@ -82,18 +85,20 @@ public sealed class ControllerCoordinatorService : IDisposable
         ViGEm.GameRumbleReceived += OnViGEmGameRumbleReceived;
         MultiScanner.SecondaryControllerConnected += OnSecondaryControllerConnected;
         MultiScanner.SecondaryControllerDisconnected += OnSecondaryControllerDisconnected;
+        MultiScanner.SecondaryInputReceived += OnSecondaryInputReceived;
     }
 
     public void Start()
     {
         StartupRegistry.MigrateLegacyEntryIfNeeded();
         Settings.StartWithWindows = StartupRegistry.IsStartWithWindowsEnabled();
+        SlotManager.AutoCombineJoyConPair = Settings.AutoCombineJoyConPair;
 
         // Prime RGB engine with active profile (defaults to Continuous Rainbow Cycle!)
         RgbAnimation.ApplySettings(ActiveProfile.Lighting, forceImmediate: false);
 
         // Zero ghost virtual controllers on boot when nothing is connected
-        ViGEm.SetSlotPhysicalConnected(1, false);
+        ViGEm.DisconnectAllVirtualControllers();
 
         // Start background RGB timer & HID auto-detection immediately (works even when --minimized)
         RgbAnimation.Start();
@@ -193,11 +198,7 @@ public sealed class ControllerCoordinatorService : IDisposable
 
             // Auto-set Emulation Target to Off on disconnect so ZERO ghost virtual controllers remain
             ViGEm.SetSlotPhysicalConnected(targetSlot, false);
-            if (SlotManager.ConnectedCount == 0)
-            {
-                ActiveProfile.EmulationTarget = EmulationTargetMode.Off;
-                ActiveProfile.EmulationMode = VirtualControllerMode.Off;
-            }
+            EnforceZeroPhysicalDeviceGuard();
         }
 
         ConnectionStateChanged?.Invoke(info);
@@ -207,7 +208,7 @@ public sealed class ControllerCoordinatorService : IDisposable
     {
         ViGEm.SetSlotPhysicalConnected(slot.SlotNumber, true);
         ViGEm.SetSlotEmulationTarget(slot.SlotNumber, slot.EmulationTarget);
-        SlotManager.UpdateSlotTelemetry(slot.SlotNumber, 100, BatteryChargingState.Unknown, ViGEm.GetSlotActiveWireMode(slot.SlotNumber));
+        SlotManager.UpdateSlotTelemetry(slot.SlotNumber, slot.BatteryPercent > 0 ? slot.BatteryPercent : 100, slot.ChargingState, ViGEm.GetSlotActiveWireMode(slot.SlotNumber));
 
         if (!HidService.IsConnected)
         {
@@ -219,19 +220,143 @@ public sealed class ControllerCoordinatorService : IDisposable
 
     private void OnSecondaryControllerDisconnected(int slotNumber)
     {
-        ViGEm.SetSlotPhysicalConnected(slotNumber, false);
+        var remaining = SlotManager.GetSlot(slotNumber);
+        if (remaining is not null && remaining.IsConnected)
+        {
+            // One half of a Combined Joy-Con Pair disconnected — keep remaining Joy-Con half active
+            ViGEm.SetSlotPhysicalConnected(slotNumber, true);
+            ViGEm.SetSlotEmulationTarget(slotNumber, remaining.EmulationTarget);
+            SlotManager.UpdateSlotTelemetry(slotNumber, remaining.BatteryPercent, remaining.ChargingState, ViGEm.GetSlotActiveWireMode(slotNumber));
+        }
+        else
+        {
+            ViGEm.SetSlotPhysicalConnected(slotNumber, false);
+            EnforceZeroPhysicalDeviceGuard();
+        }
+        ConnectionStateChanged?.Invoke(HidService.ConnectionInfo);
+    }
+
+    private void OnSecondaryInputReceived(int slotNumber, DualSenseInputState input)
+    {
+        if (slotNumber is < 1 or > PlayerSlotManager.MaxSlots)
+            return;
+
+        if (ViGEm.IsSlotVirtualConnected(slotNumber))
+        {
+            ViGEm.SubmitInput(
+                input,
+                ActiveProfile.Sticks,
+                gyroRightStickX: 0,
+                gyroRightStickY: 0,
+                suppressTouchpadButton: false,
+                slotNumber: slotNumber);
+        }
+    }
+
+    private void EnforceZeroPhysicalDeviceGuard()
+    {
         if (SlotManager.ConnectedCount == 0)
         {
+            ViGEm.DisconnectAllVirtualControllers();
             ActiveProfile.EmulationTarget = EmulationTargetMode.Off;
             ActiveProfile.EmulationMode = VirtualControllerMode.Off;
         }
+    }
+
+    public bool ReorderPlayerSlots(int fromSlot, int toSlot)
+    {
+        if (!SlotManager.ReorderSlots(fromSlot, toSlot))
+            return false;
+
+        if (_selectedPlayerSlot == fromSlot)
+            _selectedPlayerSlot = toSlot;
+        else if (_selectedPlayerSlot == toSlot)
+            _selectedPlayerSlot = fromSlot;
+
+        SyncAllSlotsHardwareAndViGEm();
         ConnectionStateChanged?.Invoke(HidService.ConnectionInfo);
+        return true;
+    }
+
+    public bool SplitJoyConPair(int slotNumber)
+    {
+        if (!SlotManager.SplitJoyConPair(slotNumber))
+            return false;
+
+        Settings.AutoCombineJoyConPair = false;
+        ProfileStorage.SaveSettings();
+        SyncAllSlotsHardwareAndViGEm();
+        ConnectionStateChanged?.Invoke(HidService.ConnectionInfo);
+        return true;
+    }
+
+    public bool CombineJoyConPair()
+    {
+        if (!SlotManager.CombineJoyConPair())
+            return false;
+
+        Settings.AutoCombineJoyConPair = true;
+        ProfileStorage.SaveSettings();
+        SyncAllSlotsHardwareAndViGEm();
+        ConnectionStateChanged?.Invoke(HidService.ConnectionInfo);
+        return true;
+    }
+
+    public void DisconnectAllVirtualControllers()
+    {
+        ViGEm.DisconnectAllVirtualControllers();
+        foreach (var slot in SlotManager.GetAllSlotsSnapshot())
+        {
+            if (slot.IsConnected)
+            {
+                SlotManager.SetSlotEmulationTarget(slot.SlotNumber, EmulationTargetMode.Off, isManualOverride: true);
+                SlotManager.UpdateSlotTelemetry(slot.SlotNumber, slot.BatteryPercent, slot.ChargingState, VirtualControllerMode.Off);
+            }
+        }
+        ActiveProfile.EmulationTarget = EmulationTargetMode.Off;
+        ActiveProfile.EmulationMode = VirtualControllerMode.Off;
+    }
+
+    private void SyncAllSlotsHardwareAndViGEm()
+    {
+        var all = SlotManager.GetAllSlotsSnapshot();
+        _dualSenseAssignedSlot = 0;
+
+        foreach (var slot in all)
+        {
+            if (slot.IsConnected)
+            {
+                if (!string.IsNullOrEmpty(_dualSenseDevicePath) &&
+                    string.Equals(slot.DeviceId, _dualSenseDevicePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    _dualSenseAssignedSlot = slot.SlotNumber;
+                    ActiveProfile.Lighting.PlayerLedPreset = PlayerSlotManager.GetPlayerLedPresetForSlot(slot.SlotNumber);
+                    ApplyLightingChanges(persist: false);
+                }
+
+                ViGEm.SetSlotPhysicalConnected(slot.SlotNumber, true);
+                ViGEm.SetSlotEmulationTarget(slot.SlotNumber, slot.EmulationTarget);
+                SlotManager.UpdateSlotTelemetry(slot.SlotNumber, slot.BatteryPercent, slot.ChargingState, ViGEm.GetSlotActiveWireMode(slot.SlotNumber));
+            }
+            else
+            {
+                ViGEm.SetSlotPhysicalConnected(slot.SlotNumber, false);
+            }
+        }
+
+        MultiScanner.RefreshAllSwitchPlayerLeds();
+        EnforceZeroPhysicalDeviceGuard();
     }
 
     private void OnHidInputReceived(DualSenseInputState input)
     {
         var profile = ActiveProfile;
         int slotNum = _dualSenseAssignedSlot > 0 ? _dualSenseAssignedSlot : 1;
+
+        if (!string.IsNullOrEmpty(_dualSenseDevicePath))
+        {
+            SlotManager.UpdateDeviceInput(_dualSenseDevicePath, input, HidService.PacketsReceived, HidService.PollingRateHz);
+        }
 
         // 1. Touchpad Mouse + Gyro Aiming (zero-compromise input latency)
         var (gyroStickX, gyroStickY) = TouchpadGyro.ProcessFrame(input, profile.Touchpad, profile.Gyro);
@@ -561,6 +686,7 @@ public sealed class ControllerCoordinatorService : IDisposable
         ViGEm.GameRumbleReceived -= OnViGEmGameRumbleReceived;
         MultiScanner.SecondaryControllerConnected -= OnSecondaryControllerConnected;
         MultiScanner.SecondaryControllerDisconnected -= OnSecondaryControllerDisconnected;
+        MultiScanner.SecondaryInputReceived -= OnSecondaryInputReceived;
         ShutdownCleanly();
     }
 }

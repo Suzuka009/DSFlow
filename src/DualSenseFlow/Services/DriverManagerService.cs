@@ -12,18 +12,54 @@ namespace DualSenseFlow.Services;
 /// <summary>
 /// Smart Windows Driver Manager for ViGEmBus, HidHide, and BthPS3.
 /// Detects installed kernel services via Windows Registry + ViGEm probe, downloads official
-/// installers transiently to %TEMP%\DSFlow_Drivers\ with live progress, runs silent installation
+/// installers into %AppData%\DSFlow\Drivers\ with live progress, runs silent installation
 /// (UAC only when required, zero manual wizard steps), and checks for driver updates.
 /// </summary>
 public sealed class DriverManagerService
 {
     private readonly ViGEmService _viGEm;
+    private readonly string _driversDirectory;
     private readonly ConcurrentDictionary<string, (bool IsInstalling, double Progress, string Status)> _liveOps = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _remoteVersions = new(StringComparer.OrdinalIgnoreCase);
 
-    public DriverManagerService(ViGEmService viGEm)
+    public static string DefaultDriversDirectory => Path.Combine(
+        ProfileStorageService.DefaultRoamingDataDirectory,
+        "Drivers");
+
+    public string DriversDirectory => _driversDirectory;
+
+    public DriverManagerService(ViGEmService viGEm, string? overrideDriversDirectory = null)
     {
         _viGEm = viGEm;
+        _driversDirectory = overrideDriversDirectory ?? DefaultDriversDirectory;
+        Directory.CreateDirectory(_driversDirectory);
+    }
+
+    public (int FilesDeleted, double FreedMb) ClearCachedInstallers()
+    {
+        int count = 0;
+        long bytes = 0;
+        try
+        {
+            if (Directory.Exists(_driversDirectory))
+            {
+                foreach (string file in Directory.GetFiles(_driversDirectory))
+                {
+                    try
+                    {
+                        var fi = new FileInfo(file);
+                        long len = fi.Length;
+                        fi.Delete();
+                        count++;
+                        bytes += len;
+                    }
+                    catch { /* skip locked files */ }
+                }
+            }
+        }
+        catch { /* ignore */ }
+
+        return (count, Math.Round(bytes / (1024.0 * 1024.0), 2));
     }
 
     public List<DriverStatusDto> GetAllDriverStatuses()
@@ -121,7 +157,7 @@ public sealed class DriverManagerService
     }
 
     /// <summary>
-    /// Downloads the official driver installer into %TEMP%\DSFlow_Drivers\ with live progress
+    /// Downloads the official driver installer into %AppData%\DSFlow\Drivers\ with live progress
     /// and executes silent installation (UAC prompt only when required, zero manual wizard steps).
     /// </summary>
     public async Task<(bool Success, string Message)> DownloadAndSilentInstallAsync(string driverId, CancellationToken ct = default)
@@ -131,13 +167,13 @@ public sealed class DriverManagerService
             return (false, $"Unknown driver: {driverId}");
 
         _liveOps[driverId] = (true, 5, $"Downloading {drv.Name}...");
-        string tempDir = Path.Combine(Path.GetTempPath(), "DSFlow_Drivers");
+        string cacheDir = _driversDirectory;
 
         try
         {
-            Directory.CreateDirectory(tempDir);
+            Directory.CreateDirectory(cacheDir);
             string fileName = Path.GetFileName(new Uri(drv.InstallerUrl).LocalPath);
-            string installerPath = Path.Combine(tempDir, fileName);
+            string installerPath = Path.Combine(cacheDir, fileName);
 
             using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) })
             {

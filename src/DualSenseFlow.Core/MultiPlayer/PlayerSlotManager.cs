@@ -5,8 +5,9 @@ namespace DualSenseFlow.Core.MultiPlayer;
 
 public sealed class PlayerSlotState
 {
-    public int SlotNumber { get; init; } // 1..4
+    public int SlotNumber { get; set; } // 1..4
     public string DeviceId { get; set; } = string.Empty;
+    public string SecondaryDeviceId { get; set; } = string.Empty; // Right Joy-Con when combined
     public ControllerHardwareType HardwareType { get; set; } = ControllerHardwareType.None;
     public ControllerFamily Family => ControllerCatalog.GetFamily(HardwareType);
     public string ControllerName { get; set; } = "No Controller";
@@ -21,14 +22,24 @@ public sealed class PlayerSlotState
     public bool HasManualEmulationOverride { get; set; }
     public VirtualControllerMode ActiveVirtualTarget { get; set; } = VirtualControllerMode.Off;
     public SwitchControllerColors? SwitchColors { get; set; }
+    public DualSenseInputState LatestInput { get; set; } = DualSenseInputState.Neutral;
+    public DualSenseInputState LeftHalfInput { get; set; } = DualSenseInputState.Neutral;
+    public DualSenseInputState RightHalfInput { get; set; } = DualSenseInputState.Neutral;
+    public long PacketsReceived { get; set; }
+    public double PollingRateHz { get; set; }
+
     public ControllerCapabilities Capabilities => ControllerCatalog.ForHardware(HardwareType);
     public bool IsConnected => HardwareType != ControllerHardwareType.None && !string.IsNullOrEmpty(DeviceId);
+    public bool IsCombinedJoyConPair =>
+        HardwareType == ControllerHardwareType.SwitchJoyConDual &&
+        !string.IsNullOrEmpty(DeviceId) &&
+        !string.IsNullOrEmpty(SecondaryDeviceId);
 }
 
 /// <summary>
-/// Manages up to 4 connected controllers with strict connection-order Player 1..4 slot assignment
-/// regardless of controller brand, automatic emulation target selection on connect/disconnect,
-/// and independent per-player profiles and virtual controller targets.
+/// Manages up to 4 connected controllers with strict connection-order Player 1..4 slot assignment,
+/// automatic Joy-Con (L + R) pairing into a single Combined Joy-Con Pair slot (with manual split/combine),
+/// drag-and-drop slot reordering, per-player live input telemetry, and zero-ghost disconnect cleanup.
 /// </summary>
 public sealed class PlayerSlotManager
 {
@@ -36,6 +47,8 @@ public sealed class PlayerSlotManager
 
     private readonly object _lock = new();
     private readonly PlayerSlotState[] _slots;
+
+    public bool AutoCombineJoyConPair { get; set; } = true;
 
     public PlayerSlotManager()
     {
@@ -46,10 +59,6 @@ public sealed class PlayerSlotManager
         }
     }
 
-    /// <summary>
-    /// Connects a controller and assigns the lowest available Player 1..4 slot in strict connection order.
-    /// Automatically selects the appropriate EmulationTarget for the hardware type.
-    /// </summary>
     public PlayerSlotState? RegisterConnection(
         string deviceId,
         ControllerHardwareType hardwareType,
@@ -65,21 +74,57 @@ public sealed class PlayerSlotManager
 
         lock (_lock)
         {
-            // Already assigned? Update metadata in place while keeping its connection-order slot.
-            var existing = _slots.FirstOrDefault(s =>
-                s.IsConnected && string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+            // Already assigned (primary or combined secondary)? Update metadata in place.
+            var existing = FindSlotByDeviceIdLocked(deviceId);
             if (existing is not null)
             {
-                existing.HardwareType = hardwareType;
-                existing.VendorId = vendorId;
-                existing.ProductId = productId;
-                existing.ConnectionType = connectionType;
-                existing.ControllerName = string.IsNullOrWhiteSpace(customName)
-                    ? ControllerCatalog.GetDisplayName(hardwareType)
-                    : customName;
+                if (!existing.IsCombinedJoyConPair)
+                {
+                    existing.HardwareType = hardwareType;
+                    existing.VendorId = vendorId;
+                    existing.ProductId = productId;
+                    existing.ConnectionType = connectionType;
+                    existing.ControllerName = string.IsNullOrWhiteSpace(customName)
+                        ? ControllerCatalog.GetDisplayName(hardwareType)
+                        : customName;
+                }
                 if (!string.IsNullOrWhiteSpace(macAddress))
                     existing.MacAddress = macAddress;
                 return existing;
+            }
+
+            // Auto-Combine Joy-Con (L + R) into a single Combined Joy-Con Pair slot!
+            if (AutoCombineJoyConPair &&
+                hardwareType is ControllerHardwareType.SwitchJoyConLeft or ControllerHardwareType.SwitchJoyConRight)
+            {
+                var partnerType = hardwareType == ControllerHardwareType.SwitchJoyConLeft
+                    ? ControllerHardwareType.SwitchJoyConRight
+                    : ControllerHardwareType.SwitchJoyConLeft;
+
+                var partnerSlot = _slots.FirstOrDefault(s =>
+                    s.IsConnected && s.HardwareType == partnerType && string.IsNullOrEmpty(s.SecondaryDeviceId));
+
+                if (partnerSlot is not null)
+                {
+                    // Ensure Left is always DeviceId and Right is always SecondaryDeviceId for clean merging
+                    string leftId = hardwareType == ControllerHardwareType.SwitchJoyConLeft ? deviceId : partnerSlot.DeviceId;
+                    string rightId = hardwareType == ControllerHardwareType.SwitchJoyConRight ? deviceId : partnerSlot.DeviceId;
+                    string leftColor = hardwareType == ControllerHardwareType.SwitchJoyConLeft
+                        ? SwitchControllerColors.DefaultJoyConLeft.BodyHex
+                        : (partnerSlot.SwitchColors?.BodyHex ?? SwitchControllerColors.DefaultJoyConLeft.BodyHex);
+                    string rightColor = hardwareType == ControllerHardwareType.SwitchJoyConRight
+                        ? SwitchControllerColors.DefaultJoyConRight.BodyHex
+                        : (partnerSlot.SwitchColors?.BodyHex ?? SwitchControllerColors.DefaultJoyConRight.BodyHex);
+
+                    partnerSlot.DeviceId = leftId;
+                    partnerSlot.SecondaryDeviceId = rightId;
+                    partnerSlot.HardwareType = ControllerHardwareType.SwitchJoyConDual;
+                    partnerSlot.ControllerName = "Combined Joy-Con Pair";
+                    partnerSlot.EmulationTarget = EmulationTargetMode.SwitchJoyConDual;
+                    partnerSlot.HasManualEmulationOverride = false;
+                    partnerSlot.SwitchColors = new SwitchControllerColors(leftColor, "#1E1E22", leftColor, rightColor);
+                    return partnerSlot;
+                }
             }
 
             // Assign lowest free slot (strictly Player 1 -> Player 2 -> Player 3 -> Player 4)
@@ -88,6 +133,7 @@ public sealed class PlayerSlotManager
                 return null;
 
             freeSlot.DeviceId = deviceId;
+            freeSlot.SecondaryDeviceId = string.Empty;
             freeSlot.HardwareType = hardwareType;
             freeSlot.VendorId = vendorId;
             freeSlot.ProductId = productId;
@@ -100,6 +146,11 @@ public sealed class PlayerSlotManager
             freeSlot.HasManualEmulationOverride = false;
             freeSlot.EmulationTarget = ControllerCatalog.GetDefaultEmulationTarget(hardwareType);
             freeSlot.ActiveVirtualTarget = VirtualControllerMode.Off;
+            freeSlot.LatestInput = DualSenseInputState.Neutral;
+            freeSlot.LeftHalfInput = DualSenseInputState.Neutral;
+            freeSlot.RightHalfInput = DualSenseInputState.Neutral;
+            freeSlot.PacketsReceived = 0;
+            freeSlot.PollingRateHz = 0;
             freeSlot.SwitchColors = ControllerCatalog.ForHardware(hardwareType).HasSwitchSpiColors
                 ? SwitchControllerColors.DefaultFor(hardwareType)
                 : null;
@@ -109,8 +160,9 @@ public sealed class PlayerSlotManager
     }
 
     /// <summary>
-    /// Removes a disconnected controller and automatically resets its emulation target to Off
-    /// so no ghost virtual controller remains attached in Windows.
+    /// Unregisters a disconnected controller. If one half of a Combined Joy-Con Pair disconnects,
+    /// cleanly degrades that slot back to the remaining single Joy-Con instead of dropping both.
+    /// When the slot becomes empty, resets EmulationTarget strictly to Off.
     /// </summary>
     public int UnregisterConnection(string deviceId)
     {
@@ -119,14 +171,209 @@ public sealed class PlayerSlotManager
 
         lock (_lock)
         {
-            var slot = _slots.FirstOrDefault(s =>
-                s.IsConnected && string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+            var slot = FindSlotByDeviceIdLocked(deviceId);
             if (slot is null)
                 return 0;
 
-            int removedSlot = slot.SlotNumber;
+            int slotNum = slot.SlotNumber;
+
+            if (slot.IsCombinedJoyConPair)
+            {
+                bool leftDisconnected = string.Equals(slot.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+                if (leftDisconnected)
+                {
+                    slot.DeviceId = slot.SecondaryDeviceId;
+                    slot.SecondaryDeviceId = string.Empty;
+                    slot.HardwareType = ControllerHardwareType.SwitchJoyConRight;
+                    slot.ProductId = 0x2007;
+                    slot.ControllerName = ControllerCatalog.GetDisplayName(ControllerHardwareType.SwitchJoyConRight);
+                    slot.EmulationTarget = EmulationTargetMode.SwitchJoyConRight;
+                    slot.LeftHalfInput = DualSenseInputState.Neutral;
+                    slot.LatestInput = slot.RightHalfInput;
+                    if (slot.SwitchColors is not null)
+                        slot.SwitchColors = slot.SwitchColors with { BodyHex = slot.SwitchColors.RightGripHex };
+                }
+                else
+                {
+                    slot.SecondaryDeviceId = string.Empty;
+                    slot.HardwareType = ControllerHardwareType.SwitchJoyConLeft;
+                    slot.ProductId = 0x2006;
+                    slot.ControllerName = ControllerCatalog.GetDisplayName(ControllerHardwareType.SwitchJoyConLeft);
+                    slot.EmulationTarget = EmulationTargetMode.SwitchJoyConLeft;
+                    slot.RightHalfInput = DualSenseInputState.Neutral;
+                    slot.LatestInput = slot.LeftHalfInput;
+                    if (slot.SwitchColors is not null)
+                        slot.SwitchColors = slot.SwitchColors with { BodyHex = slot.SwitchColors.LeftGripHex };
+                }
+                return slotNum;
+            }
+
             ResetSlotLocked(slot);
-            return removedSlot;
+            return slotNum;
+        }
+    }
+
+    /// <summary>
+    /// Splits a Combined Joy-Con Pair into two independent Player slots (Left + Right).
+    /// </summary>
+    public bool SplitJoyConPair(int combinedSlotNumber)
+    {
+        lock (_lock)
+        {
+            var combined = GetSlotLocked(combinedSlotNumber);
+            if (combined is null || !combined.IsCombinedJoyConPair)
+                return false;
+
+            var freeSlot = _slots.FirstOrDefault(s => !s.IsConnected);
+            if (freeSlot is null)
+                return false;
+
+            AutoCombineJoyConPair = false;
+
+            string rightId = combined.SecondaryDeviceId;
+            string leftColor = combined.SwitchColors?.LeftGripHex ?? SwitchControllerColors.DefaultJoyConLeft.BodyHex;
+            string rightColor = combined.SwitchColors?.RightGripHex ?? SwitchControllerColors.DefaultJoyConRight.BodyHex;
+            string btnColor = combined.SwitchColors?.ButtonsHex ?? "#1E1E22";
+
+            // Original slot stays Left Joy-Con
+            combined.SecondaryDeviceId = string.Empty;
+            combined.HardwareType = ControllerHardwareType.SwitchJoyConLeft;
+            combined.ProductId = 0x2006;
+            combined.ControllerName = ControllerCatalog.GetDisplayName(ControllerHardwareType.SwitchJoyConLeft);
+            combined.EmulationTarget = EmulationTargetMode.SwitchJoyConLeft;
+            combined.SwitchColors = new SwitchControllerColors(leftColor, btnColor, leftColor, leftColor);
+            combined.LatestInput = combined.LeftHalfInput;
+
+            // Free slot becomes Right Joy-Con
+            freeSlot.DeviceId = rightId;
+            freeSlot.SecondaryDeviceId = string.Empty;
+            freeSlot.HardwareType = ControllerHardwareType.SwitchJoyConRight;
+            freeSlot.VendorId = ControllerCatalog.NintendoVendorId;
+            freeSlot.ProductId = 0x2007;
+            freeSlot.ConnectionType = combined.ConnectionType;
+            freeSlot.ControllerName = ControllerCatalog.GetDisplayName(ControllerHardwareType.SwitchJoyConRight);
+            freeSlot.ProfileId = combined.ProfileId;
+            freeSlot.EmulationTarget = EmulationTargetMode.SwitchJoyConRight;
+            freeSlot.SwitchColors = new SwitchControllerColors(rightColor, btnColor, rightColor, rightColor);
+            freeSlot.LatestInput = combined.RightHalfInput;
+            freeSlot.RightHalfInput = combined.RightHalfInput;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Combines separate connected Left &amp; Right Joy-Cons into one Combined Joy-Con Pair slot.
+    /// </summary>
+    public bool CombineJoyConPair()
+    {
+        lock (_lock)
+        {
+            AutoCombineJoyConPair = true;
+            var leftSlot = _slots.FirstOrDefault(s => s.IsConnected && s.HardwareType == ControllerHardwareType.SwitchJoyConLeft);
+            var rightSlot = _slots.FirstOrDefault(s => s.IsConnected && s.HardwareType == ControllerHardwareType.SwitchJoyConRight);
+            if (leftSlot is null || rightSlot is null)
+                return false;
+
+            // Keep whichever slot has the lower Player number (e.g. P1)
+            var target = leftSlot.SlotNumber < rightSlot.SlotNumber ? leftSlot : rightSlot;
+            var cleared = ReferenceEquals(target, leftSlot) ? rightSlot : leftSlot;
+
+            string leftId = leftSlot.DeviceId;
+            string rightId = rightSlot.DeviceId;
+            string leftColor = leftSlot.SwitchColors?.BodyHex ?? SwitchControllerColors.DefaultJoyConLeft.BodyHex;
+            string rightColor = rightSlot.SwitchColors?.BodyHex ?? SwitchControllerColors.DefaultJoyConRight.BodyHex;
+            string btnColor = leftSlot.SwitchColors?.ButtonsHex ?? "#1E1E22";
+
+            target.DeviceId = leftId;
+            target.SecondaryDeviceId = rightId;
+            target.HardwareType = ControllerHardwareType.SwitchJoyConDual;
+            target.ControllerName = "Combined Joy-Con Pair";
+            target.EmulationTarget = EmulationTargetMode.SwitchJoyConDual;
+            target.SwitchColors = new SwitchControllerColors(leftColor, btnColor, leftColor, rightColor);
+            target.LeftHalfInput = leftSlot.LatestInput;
+            target.RightHalfInput = rightSlot.LatestInput;
+            target.LatestInput = UniversalHidInputParser.MergeJoyConPair(target.LeftHalfInput, target.RightHalfInput);
+
+            ResetSlotLocked(cleared);
+            return true;
+        }
+    }
+
+    public bool HasSeparableJoyConPair()
+    {
+        lock (_lock)
+        {
+            return _slots.Any(s => s.IsCombinedJoyConPair);
+        }
+    }
+
+    public bool HasCombinableJoyCons()
+    {
+        lock (_lock)
+        {
+            return _slots.Any(s => s.IsConnected && s.HardwareType == ControllerHardwareType.SwitchJoyConLeft) &&
+                   _slots.Any(s => s.IsConnected && s.HardwareType == ControllerHardwareType.SwitchJoyConRight);
+        }
+    }
+
+    /// <summary>
+    /// Swaps/reorders two Player slots (1..4) via Drag &amp; Drop while preserving their slot numbers 1..4.
+    /// </summary>
+    public bool ReorderSlots(int fromSlotNumber, int toSlotNumber)
+    {
+        if (fromSlotNumber is < 1 or > MaxSlots || toSlotNumber is < 1 or > MaxSlots || fromSlotNumber == toSlotNumber)
+            return false;
+
+        lock (_lock)
+        {
+            int fromIdx = fromSlotNumber - 1;
+            int toIdx = toSlotNumber - 1;
+
+            (_slots[fromIdx], _slots[toIdx]) = (_slots[toIdx], _slots[fromIdx]);
+            _slots[fromIdx].SlotNumber = fromSlotNumber;
+            _slots[toIdx].SlotNumber = toSlotNumber;
+            return true;
+        }
+    }
+
+    public int FindSlotNumberByDeviceId(string deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return 0;
+        lock (_lock)
+        {
+            return FindSlotByDeviceIdLocked(deviceId)?.SlotNumber ?? 0;
+        }
+    }
+
+    public void UpdateDeviceInput(string deviceId, in DualSenseInputState input, long packetsReceived, double pollingRateHz)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return;
+        lock (_lock)
+        {
+            var slot = FindSlotByDeviceIdLocked(deviceId);
+            if (slot is null || !slot.IsConnected) return;
+
+            if (slot.IsCombinedJoyConPair)
+            {
+                if (string.Equals(slot.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+                    slot.LeftHalfInput = input;
+                else
+                    slot.RightHalfInput = input;
+
+                slot.LatestInput = UniversalHidInputParser.MergeJoyConPair(slot.LeftHalfInput, slot.RightHalfInput);
+            }
+            else
+            {
+                slot.LatestInput = input;
+            }
+
+            if (input.IsFullReport)
+            {
+                slot.BatteryPercent = input.BatteryPercent;
+                slot.ChargingState = input.ChargingState;
+            }
+            slot.PacketsReceived = packetsReceived;
+            slot.PollingRateHz = pollingRateHz;
         }
     }
 
@@ -138,7 +385,6 @@ public sealed class PlayerSlotManager
             if (slot is null)
                 return false;
 
-            // If no controller is connected in this slot, keep target strictly Off (no ghost virtual controller)
             if (!slot.IsConnected)
             {
                 slot.EmulationTarget = EmulationTargetMode.Off;
@@ -188,6 +434,29 @@ public sealed class PlayerSlotManager
         }
     }
 
+    public void UpdateSwitchHalfColor(string deviceId, SwitchControllerColors colors)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return;
+        lock (_lock)
+        {
+            var slot = FindSlotByDeviceIdLocked(deviceId);
+            if (slot is null || !slot.IsConnected) return;
+
+            if (slot.IsCombinedJoyConPair)
+            {
+                var cur = slot.SwitchColors ?? SwitchControllerColors.DefaultJoyConDual;
+                bool isLeft = string.Equals(slot.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+                slot.SwitchColors = isLeft
+                    ? cur with { BodyHex = colors.BodyHex, LeftGripHex = colors.BodyHex, ButtonsHex = colors.ButtonsHex }
+                    : cur with { RightGripHex = colors.BodyHex };
+            }
+            else
+            {
+                slot.SwitchColors = colors;
+            }
+        }
+    }
+
     public PlayerSlotState? GetSlot(int slotNumber)
     {
         lock (_lock)
@@ -223,6 +492,7 @@ public sealed class PlayerSlotManager
             {
                 SlotNumber = s.SlotNumber,
                 DeviceId = s.DeviceId,
+                SecondaryDeviceId = s.SecondaryDeviceId,
                 HardwareType = s.HardwareType,
                 ControllerName = s.ControllerName,
                 ConnectionType = s.ConnectionType,
@@ -235,14 +505,14 @@ public sealed class PlayerSlotManager
                 EmulationTarget = s.IsConnected ? s.EmulationTarget : EmulationTargetMode.Off,
                 HasManualEmulationOverride = s.HasManualEmulationOverride,
                 ActiveVirtualTarget = s.IsConnected ? s.ActiveVirtualTarget : VirtualControllerMode.Off,
-                SwitchColors = s.SwitchColors
+                SwitchColors = s.SwitchColors,
+                LatestInput = s.IsConnected ? s.LatestInput : DualSenseInputState.Neutral,
+                PacketsReceived = s.IsConnected ? s.PacketsReceived : 0,
+                PollingRateHz = s.IsConnected ? s.PollingRateHz : 0
             }).ToList();
         }
     }
 
-    /// <summary>
-    /// Resolves the hardware Player LED preset for a DualSense controller based on its assigned slot (1..4).
-    /// </summary>
     public static PlayerLedPreset GetPlayerLedPresetForSlot(int slotNumber) => slotNumber switch
     {
         1 => PlayerLedPreset.Player1,
@@ -252,9 +522,6 @@ public sealed class PlayerSlotManager
         _ => PlayerLedPreset.Off
     };
 
-    /// <summary>
-    /// Resolves the 4-bit Nintendo Switch Joy-Con / Pro Controller player LED bitmask for slot 1..4.
-    /// </summary>
     public static byte GetSwitchPlayerLedBitmask(int slotNumber) => slotNumber switch
     {
         1 => 0x01,
@@ -264,12 +531,19 @@ public sealed class PlayerSlotManager
         _ => 0x00
     };
 
+    private PlayerSlotState? FindSlotByDeviceIdLocked(string deviceId) =>
+        _slots.FirstOrDefault(s =>
+            s.IsConnected &&
+            (string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(s.SecondaryDeviceId, deviceId, StringComparison.OrdinalIgnoreCase)));
+
     private PlayerSlotState? GetSlotLocked(int slotNumber) =>
         slotNumber is >= 1 and <= MaxSlots ? _slots[slotNumber - 1] : null;
 
     private static void ResetSlotLocked(PlayerSlotState slot)
     {
         slot.DeviceId = string.Empty;
+        slot.SecondaryDeviceId = string.Empty;
         slot.HardwareType = ControllerHardwareType.None;
         slot.ControllerName = "No Controller";
         slot.ConnectionType = ConnectionType.Disconnected;
@@ -282,5 +556,10 @@ public sealed class PlayerSlotManager
         slot.HasManualEmulationOverride = false;
         slot.ActiveVirtualTarget = VirtualControllerMode.Off;
         slot.SwitchColors = null;
+        slot.LatestInput = DualSenseInputState.Neutral;
+        slot.LeftHalfInput = DualSenseInputState.Neutral;
+        slot.RightHalfInput = DualSenseInputState.Neutral;
+        slot.PacketsReceived = 0;
+        slot.PollingRateHz = 0;
     }
 }

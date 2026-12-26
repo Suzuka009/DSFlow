@@ -6,7 +6,7 @@
         <!-- Header -->
         <StackPanel Margin="0,0,0,20">
             <TextBlock Text="Emulation" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Manufacturer-grouped virtual controller targets with automatic hardware matching, zero ghost controllers on disconnect, and 4-player local co-op isolation."
+            <TextBlock Text="Manufacturer-grouped virtual controller targets with automatic hardware matching, zero ghost controllers on disconnect, and interactive 4-player slot reordering."
                        Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap" />
         </StackPanel>
 
@@ -104,7 +104,7 @@
                     </Button>
                 </Grid>
 
-                <!-- 3 Manufacturer-Grouped Dropdown Cards -->
+                <!-- 3 Manufacturer-Grouped Dropdown Cards (Explicit ItemTemplate — Zero Raw Record Text) -->
                 <UniformGrid Columns="3" Margin="0,0,0,16">
                     <!-- PlayStation Dropdown Group -->
                     <Border CornerRadius="10" Padding="16" Margin="0,0,12,0">
@@ -133,8 +133,13 @@
                             <TextBlock Text="PS5 DualSense / Edge, PS4 DS4, PS3, PS2 &amp; PS1" Style="{StaticResource FieldLabelStyle}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
                             <ComboBox ItemsSource="{Binding PlayStationTargets}"
                                       SelectedItem="{Binding SelectedPlayStationTarget, Mode=TwoWay}"
-                                      DisplayMemberPath="DisplayName"
-                                      ToolTip="Select a PlayStation virtual controller target (PS5, PS4, PS3, PS2, or PS1)" />
+                                      ToolTip="Select a PlayStation virtual controller target (PS5, PS4, PS3, PS2, or PS1)">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                     </Border>
 
@@ -165,8 +170,13 @@
                             <TextBlock Text="Xbox Series X|S, Xbox One, Xbox 360 &amp; Original Xbox" Style="{StaticResource FieldLabelStyle}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
                             <ComboBox ItemsSource="{Binding XboxTargets}"
                                       SelectedItem="{Binding SelectedXboxTarget, Mode=TwoWay}"
-                                      DisplayMemberPath="DisplayName"
-                                      ToolTip="Select an Xbox XInput virtual controller target (Series X|S, One, 360, or Original)" />
+                                      ToolTip="Select an Xbox XInput virtual controller target (Series X|S, One, 360, or Original)">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                     </Border>
 
@@ -197,14 +207,19 @@
                             <TextBlock Text="Switch Pro Controller &amp; Joy-Con (Left / Right / Dual)" Style="{StaticResource FieldLabelStyle}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,10" />
                             <ComboBox ItemsSource="{Binding NintendoSwitchTargets}"
                                       SelectedItem="{Binding SelectedSwitchTarget, Mode=TwoWay}"
-                                      DisplayMemberPath="DisplayName"
-                                      ToolTip="Select a Nintendo Switch virtual mapping (Pro Controller or Joy-Con Left/Right/Dual)" />
+                                      ToolTip="Select a Nintendo Switch virtual mapping (Pro Controller or Joy-Con Left/Right/Dual)">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
 
                 <!-- Auto-Match Emulation Toggle -->
-                <Grid>
+                <Grid Margin="0,0,0,12">
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Auto-Select Emulation Target on Connect / Disconnect" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -215,47 +230,152 @@
                                      ToolTip="Enable automatic brand matching on connect and automatic Off on disconnect"
                                      IsChecked="{Binding AutoSelectEmulationTarget, Mode=TwoWay}" />
                 </Grid>
+
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,12" />
+
+                <!-- Auto-Combine Joy-Con Pair Toggle -->
+                <Grid>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Auto-Combine Joy-Con (L + R) Pair into Player 1" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Automatically merges Left and Right Joy-Cons into one unified dual-stick player slot when both are connected."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     ToolTip="Automatically combine Left and Right Joy-Cons into a single dual-stick controller"
+                                     IsChecked="{Binding AutoCombineJoyConPair, Mode=TwoWay}" />
+                </Grid>
             </StackPanel>
         </Border>
 
-        <!-- Independent 4-Player Multi-Controller Slot Assignment -->
+        <!-- Interactive Drag-and-Drop 4-Player Multi-Controller Slots -->
         <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
             <StackPanel>
-                <TextBlock Text="Multi-Player Slots (Connection-Order Assignment)" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
-                <TextBlock Text="Controllers receive Player 1–4 strictly in the order they connect regardless of brand, each with its own independent virtual emulation target."
-                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,14" />
+                <Grid Margin="0,0,0,14">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Multi-Player Slots (Drag &amp; Drop to Reorder P1–P4)" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                        <TextBlock Text="Drag any player row by its grip handle to swap Player 1–4 slots, automatically updating hardware Player LEDs and ViGEm order."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="Split into 2 Players"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Command="{Binding SplitJoyConPairCommand}"
+                                Visibility="{Binding CanSplitJoyConPair, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Split the Combined Joy-Con Pair into separate Player 1 and Player 2 controllers" />
+                        <Button Content="Combine Joy-Con Pair"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                Command="{Binding CombineJoyConPairCommand}"
+                                Visibility="{Binding CanCombineJoyCons, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Combine separate Left and Right Joy-Cons back into a single unified dual-stick player" />
+                    </StackPanel>
+                </Grid>
 
                 <ItemsControl ItemsSource="{Binding PlayerRows}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource InsetSurfaceStyle}" Padding="12,10" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="46" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="230" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border Grid.Column="0" Width="34" Height="26" CornerRadius="6" HorizontalAlignment="Left"
-                                            Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
-                                        <TextBlock Text="{Binding SlotBadge}" FontWeight="Bold" FontSize="11.5"
-                                                   Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <!-- Dashed Accent Drop Indicator Line (Visible only while hovering a dragged row) -->
+                                <Grid Margin="4,0,4,6"
+                                      Visibility="{Binding IsDropTarget, Converter={StaticResource BoolToVis}}">
+                                    <Rectangle Height="2" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2"
+                                               StrokeDashArray="4 3" VerticalAlignment="Center" />
+                                    <Border HorizontalAlignment="Center"
+                                            Background="{DynamicResource CardSurfaceBrush}"
+                                            BorderBrush="{DynamicResource AccentBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="5"
+                                            Padding="10,2">
+                                        <TextBlock Text="{Binding DropHintText}"
+                                                   FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentBrush}" />
                                     </Border>
-
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,12,0">
-                                        <TextBlock Text="{Binding ControllerName}" FontSize="12.5" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                                        <TextBlock Text="{Binding FamilyLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-                                    </StackPanel>
-
-                                    <ComboBox Grid.Column="2"
-                                              ItemsSource="{Binding AllTargets}"
-                                              SelectedItem="{Binding SelectedDescriptor, Mode=TwoWay}"
-                                              DisplayMemberPath="DisplayName"
-                                              IsEnabled="{Binding IsConnected}"
-                                              ToolTip="Choose an independent virtual controller emulation target for this player slot" />
                                 </Grid>
-                            </Border>
+
+                                <!-- Draggable Player Row Card -->
+                                <Border Style="{StaticResource InsetSurfaceStyle}"
+                                        Padding="12,10" Margin="0,0,0,8"
+                                        AllowDrop="True"
+                                        PreviewMouseLeftButtonDown="OnPlayerRowMouseDown"
+                                        MouseMove="OnPlayerRowMouseMove"
+                                        DragOver="OnPlayerRowDragOver"
+                                        DragLeave="OnPlayerRowDragLeave"
+                                        Drop="OnPlayerRowDrop">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="26" />
+                                            <ColumnDefinition Width="46" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="225" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- 6-Dot Drag Grip Handle -->
+                                        <Grid Grid.Column="0" Width="16" Height="22" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                              Cursor="SizeAll" ToolTip="Drag to reorder this player slot (P1–P4)">
+                                            <UniformGrid Columns="2" Rows="3" Width="10" Height="15" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Ellipse Width="3" Height="3" Fill="{DynamicResource TextMutedBrush}" />
+                                                <Ellipse Width="3" Height="3" Fill="{DynamicResource TextMutedBrush}" />
+                                                <Ellipse Width="3" Height="3" Fill="{DynamicResource TextMutedBrush}" />
+                                                <Ellipse Width="3" Height="3" Fill="{DynamicResource TextMutedBrush}" />
+                                                <Ellipse Width="3" Height="3" Fill="{DynamicResource TextMutedBrush}" />
+                                                <Ellipse Width="3" Height="3" Fill="{DynamicResource TextMutedBrush}" />
+                                            </UniformGrid>
+                                        </Grid>
+
+                                        <!-- Player Slot Badge (P1..P4) -->
+                                        <Border Grid.Column="1" Width="34" Height="26" CornerRadius="6" HorizontalAlignment="Left"
+                                                Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+                                            <TextBlock Text="{Binding SlotBadge}" FontWeight="Bold" FontSize="11.5"
+                                                       Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <!-- Controller Name + Clean Emulation Status Line -->
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0,10,0">
+                                            <TextBlock Text="{Binding ControllerName}" FontSize="12.5" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding SubtitleLine}" FontSize="11"
+                                                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                        </StackPanel>
+
+                                        <!-- Smart Contextual Per-Row Issue Badge + One-Click Action Button -->
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                    Visibility="{Binding HasContextualIssue, Converter={StaticResource BoolToVis}}">
+                                            <Border Background="{DynamicResource StatusWarningSubtleBrush}"
+                                                    BorderBrush="{DynamicResource StatusWarningBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="5"
+                                                    Padding="7,3"
+                                                    Margin="0,0,8,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding IssueBadgeText}"
+                                                           FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource StatusWarningBrush}" />
+                                            </Border>
+                                            <Button Content="{Binding ActionButtonText}"
+                                                    Style="{StaticResource PrimaryActionButtonStyle}"
+                                                    Padding="10,5"
+                                                    FontSize="11.5"
+                                                    Command="{Binding DataContext.ExecuteRowActionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="One-click install the missing driver or controller pack for this device" />
+                                        </StackPanel>
+
+                                        <!-- Independent Per-Slot Emulation Target ComboBox (Explicit ItemTemplate) -->
+                                        <ComboBox Grid.Column="4"
+                                                  ItemsSource="{Binding AllTargets}"
+                                                  SelectedItem="{Binding SelectedDescriptor, Mode=TwoWay}"
+                                                  IsEnabled="{Binding IsConnected}"
+                                                  ToolTip="Choose an independent virtual controller emulation target for this player slot">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

@@ -202,7 +202,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         var t = _ipc.Telemetry;
         var conn = t.Connection;
-        var input = t.Input;
+        var activeSlot = t.Players?.FirstOrDefault(p => p.SlotNumber == t.SelectedPlayerSlot && p.IsConnected)
+                         ?? t.Players?.FirstOrDefault(p => p.IsConnected);
+        var input = activeSlot?.Input ?? t.Input;
 
         IsConnected = conn.IsConnected;
         SidebarControllerTitle = conn.IsConnected
@@ -214,11 +216,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ConnectionType.Bluetooth => "Bluetooth",
             _ => "Searching..."
         };
-        SidebarBatteryPercent = conn.IsConnected ? input.BatteryPercent : 0;
+        int bat = activeSlot is not null ? activeSlot.BatteryPercent : input.BatteryPercent;
+        var chg = activeSlot is not null ? activeSlot.ChargingState : input.ChargingState;
+        SidebarBatteryPercent = conn.IsConnected ? bat : 0;
         SidebarBatteryText = conn.IsConnected
-            ? input.ChargingState == BatteryChargingState.Charging
-                ? $"{input.BatteryPercent}% ⚡"
-                : $"{input.BatteryPercent}%"
+            ? chg == BatteryChargingState.Charging
+                ? $"{bat}% ⚡"
+                : $"{bat}%"
             : "—";
         SidebarProfileName = _ipc.ActiveProfile.Name;
         SidebarRgbColor = t.LiveLightbarColor;
@@ -267,7 +271,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             tab.IsConnected = match?.IsConnected == true;
             tab.IsSelected = tab.SlotNumber == selectedSlot;
             tab.TooltipText = match?.IsConnected == true
-                ? $"Player {tab.SlotNumber}: {match.ControllerName} ({match.EmulationTarget})"
+                ? $"Player {tab.SlotNumber}: {match.ControllerName} ({ControllerCatalog.GetDescriptor(match.EmulationTarget).DisplayName})"
                 : $"Player {tab.SlotNumber}: Empty Slot";
         }
     }

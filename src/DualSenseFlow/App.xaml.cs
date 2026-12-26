@@ -39,9 +39,19 @@ public partial class App : System.Windows.Application
         return app.Run();
     }
 
+    private int _cleanedUp;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+        Exit += (_, _) => CleanupUiResources();
+        DispatcherUnhandledException += (_, args) =>
+        {
+            CleanupUiResources();
+            args.Handled = false;
+        };
 
         _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, DSFlow.Program.UiActivateEventName);
         StartActivationListener();
@@ -63,6 +73,19 @@ public partial class App : System.Windows.Application
         _mainWindow.Activate();
     }
 
+    private void OnProcessExit(object? sender, EventArgs e) => CleanupUiResources();
+
+    private void CleanupUiResources()
+    {
+        if (Interlocked.Exchange(ref _cleanedUp, 1) != 0)
+            return;
+
+        try { _activationCts?.Cancel(); } catch { /* ignore */ }
+        try { _services?.Dispose(); } catch { /* ignore */ }
+        try { _activateEvent?.Dispose(); } catch { /* ignore */ }
+        try { _uiMutex?.ReleaseMutex(); } catch { /* ignore */ }
+    }
+
     private static void ConfigureUiServices(IServiceCollection services)
     {
         services.AddSingleton<IpcClientService>();
@@ -81,10 +104,7 @@ public partial class App : System.Windows.Application
 
     public void TerminateUiProcess()
     {
-        try { _activationCts?.Cancel(); } catch { /* ignore */ }
-        try { _services?.Dispose(); } catch { /* ignore */ }
-        try { _activateEvent?.Dispose(); } catch { /* ignore */ }
-        try { _uiMutex?.ReleaseMutex(); } catch { /* ignore */ }
+        CleanupUiResources();
 
         // Immediately drop 100% of WPF/DirectX memory to 0 MB while daemon stays alive in tray
         Environment.Exit(0);

@@ -2,561 +2,781 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:controls="clr-namespace:DualSenseFlow.Controls">
+             xmlns:controls="clr-namespace:DualSenseFlow.Controls"
+             xmlns:vm="clr-namespace:DualSenseFlow.ViewModels">
+    <UserControl.Resources>
+        <!-- Categorized Settings Sidebar Pill Style -->
+        <Style x:Key="SettingsCategoryButtonStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PillBd"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="11,8">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PillBd" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="True">
+                                <Setter TargetName="PillBd" Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                <Setter TargetName="PillBd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <StackPanel>
         <!-- Header -->
-        <StackPanel Margin="0,0,0,20">
+        <StackPanel Margin="0,0,0,18">
             <TextBlock Text="Settings &amp; Tray" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Customize eye-comfort themes, custom accent color, Controller Packs, Drivers, Fullscreen Overlay Toasts, silent startup, and updates."
+            <TextBlock Text="Categorized hardware settings with instant search, custom accent palette studio, centralized AppData storage, and zero-bloat updates."
                        Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap" />
         </StackPanel>
 
-        <!-- Appearance & Eye-Comfort Themes Card -->
-        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
-            <StackPanel>
-                <TextBlock Text="Appearance &amp; Themes" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
-                <TextBlock Text="Curated low-fatigue palettes that switch instantaneously without restarting."
-                           Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,16" />
+        <!-- Two-Column Categorized Settings Layout -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="226" />
+                <ColumnDefinition Width="18" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                <!-- 4 Eye-Comfort Theme Cards -->
-                <ItemsControl ItemsSource="{Binding ThemeOptions}" Margin="0,0,0,18">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="4" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Cursor="Hand"
-                                    Margin="0,0,10,0"
-                                    Padding="0"
-                                    BorderThickness="0"
-                                    Background="Transparent"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Stretch"
-                                    ToolTip="{Binding Description}"
-                                    Command="{Binding DataContext.SelectThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    CommandParameter="{Binding Id}">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border x:Name="ThemeCard" CornerRadius="10" Padding="12">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-                                                    <Setter Property="BorderThickness" Value="1" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                            <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                                            <Setter Property="BorderThickness" Value="1.5" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <ContentPresenter />
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="ThemeCard" Property="Opacity" Value="0.92" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-
-                                <StackPanel>
-                                    <Border Height="42" CornerRadius="6"
-                                            Background="{Binding SwatchCanvas}"
-                                            BorderBrush="{Binding SwatchBorder}" BorderThickness="1"
-                                            Padding="6" Margin="0,0,0,10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="18" />
-                                                <ColumnDefinition Width="6" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0" CornerRadius="3" Background="{Binding SwatchCard}" />
-                                            <Border Grid.Column="2" CornerRadius="3" Background="{Binding SwatchCard}" BorderBrush="{Binding SwatchBorder}" BorderThickness="1" />
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid>
-                                        <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                                        <Border HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                Width="16" Height="16" CornerRadius="8"
-                                                Background="{DynamicResource AccentBrush}"
-                                                Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
-                                            <Path Data="{StaticResource IconCheckmark}"
-                                                  Stroke="{DynamicResource AccentForegroundBrush}"
-                                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                                  Stretch="Uniform" Width="9" Height="9" />
-                                        </Border>
-                                    </Grid>
-                                    <TextBlock Text="{Binding Description}" FontSize="11"
-                                               Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- Subtle Accent Color Picker (4 Presets + Custom Color Picker) -->
-                <TextBlock Text="Accent Color" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,3" />
-                <TextBlock Text="Choose a curated hardware highlight or pick any custom HEX color with automatic hover, pressed, and glow shades."
-                           Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,10" />
-
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="4*" />
-                        <ColumnDefinition Width="1*" />
-                    </Grid.ColumnDefinitions>
-
-                    <ItemsControl Grid.Column="0" ItemsSource="{Binding AccentOptions}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="4" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Cursor="Hand" Margin="0,0,10,0" Padding="0" BorderThickness="0" Background="Transparent"
-                                        HorizontalContentAlignment="Stretch"
-                                        ToolTip="Apply this accent color across active buttons, sliders, and cards"
-                                        Command="{Binding DataContext.SelectAccentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding Id}">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border CornerRadius="8" Padding="10,9">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-                                                        <Setter Property="BorderThickness" Value="1" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
-                                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                                                <Setter Property="BorderThickness" Value="1.5" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <ContentPresenter />
-                                            </Border>
-                                        </ControlTemplate>
-                                    </Button.Template>
-
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="13" Height="13" Fill="{Binding SwatchHex}"
-                                                 Stroke="{DynamicResource CardBorderBrush}" StrokeThickness="1" Margin="0,0,8,0" />
-                                        <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="Medium"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <!-- Custom Accent Color Button -->
-                    <Button Grid.Column="1" Cursor="Hand" Padding="0" BorderThickness="0" Background="Transparent"
-                            HorizontalContentAlignment="Stretch"
-                            ToolTip="Open full Color Wheel/Spectrum &amp; HEX/RGB picker to set any custom accent color"
-                            Command="{Binding PickCustomAccentColorCommand}">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border CornerRadius="8" Padding="10,9">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
-                                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-                                            <Setter Property="BorderThickness" Value="1" />
+            <!-- LEFT SIDEBAR CARD: Search + Grouped Categories -->
+            <Border Grid.Column="0" Style="{StaticResource SectionCardStyle}" Padding="14" VerticalAlignment="Top">
+                <StackPanel>
+                    <!-- Search Settings Box -->
+                    <Border Background="{DynamicResource CardElevatedBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,6"
+                            Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0">
+                                <TextBlock Text="Search settings..."
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsCustomAccentSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                                    <Setter Property="BorderThickness" Value="1.5" />
+                                                <DataTrigger Binding="{Binding SearchQuery}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </Border.Style>
-                                    <ContentPresenter />
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="13" Height="13" Fill="{Binding CustomAccentHex}"
-                                     Stroke="{DynamicResource CardBorderBrush}" StrokeThickness="1" Margin="0,0,8,0" />
-                            <TextBlock Text="Custom Color" FontSize="11.5" FontWeight="Medium"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- On-Demand Controller Packs Section -->
-        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
-            <StackPanel>
-                <TextBlock Text="Controller Packs" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
-                <TextBlock Text="Optional downloadable 1:1 vector packs and hardware presets cached locally to keep DSFlow.exe ultra-lightweight."
-                           Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,14" TextWrapping="Wrap" />
-
-                <ItemsControl ItemsSource="{Binding PackItems}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource InsetSurfaceStyle}" Padding="14" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Margin="0,0,14,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <Border Background="{DynamicResource CardSurfaceBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding SizeLabel}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
-                                                </Border>
-                                                <Border Background="{DynamicResource StatusSuccessSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                        Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="INSTALLED" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource StatusSuccessBrush}" />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,2" />
-                                            <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="{Binding PrimaryButtonText}"
-                                                    Style="{StaticResource PrimaryActionButtonStyle}"
-                                                    IsEnabled="{Binding IsDownloading, Converter={StaticResource InvBool}}"
-                                                    ToolTip="Download or update this Controller Pack locally"
-                                                    Command="{Binding DataContext.DownloadOrUpdatePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding Id}"
-                                                    Margin="0,0,6,0" />
-                                            <Button Content="Delete"
-                                                    Style="{StaticResource DangerActionButtonStyle}"
-                                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}"
-                                                    IsEnabled="{Binding IsDownloading, Converter={StaticResource InvBool}}"
-                                                    ToolTip="Remove this downloaded pack from local storage"
-                                                    Command="{Binding DataContext.DeletePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding Id}" />
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <ProgressBar Value="{Binding DownloadProgress}" Maximum="100" Height="4" Margin="0,10,0,0"
-                                                 Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}"
-                                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </Border>
-
-        <!-- Smart Driver Manager Section (3 Managed Drivers: ViGEmBus, HidHide, BthPS3) -->
-        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
-            <StackPanel>
-                <Grid Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="Drivers" Style="{StaticResource CardHeaderStyle}" />
-                        <TextBlock Text="{Binding DriverSectionStatus}" Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <Button HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Content="Check for Updates"
-                            Style="{StaticResource SecondaryActionButtonStyle}"
-                            IsEnabled="{Binding IsCheckingDriverUpdates, Converter={StaticResource InvBool}}"
-                            ToolTip="Check official repositories for newer driver versions"
-                            Command="{Binding CheckDriverUpdatesCommand}" />
-                </Grid>
-
-                <ItemsControl ItemsSource="{Binding DriverItems}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource InsetSurfaceStyle}" Padding="14" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,14,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <Border Background="{DynamicResource StatusSuccessSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                        Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="READY" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource StatusSuccessBrush}" />
-                                                </Border>
-                                                <Border Background="{DynamicResource StatusWarningSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="UPDATE AVAILABLE" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource StatusWarningBrush}" />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,2" />
-                                            <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-                                        </StackPanel>
-
-                                        <Button Grid.Column="1" VerticalAlignment="Center"
-                                                Content="{Binding ActionButtonText}"
-                                                Style="{StaticResource PrimaryActionButtonStyle}"
-                                                IsEnabled="{Binding IsInstalling, Converter={StaticResource InvBool}}"
-                                                ToolTip="Download and silently install this driver (UAC prompt only when required)"
-                                                Command="{Binding DataContext.InstallDriverCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding Id}" />
-                                    </Grid>
-
-                                    <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" Height="4" Margin="0,10,0,0"
-                                                 Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}"
-                                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </Border>
-
-        <!-- Windows Startup & System Tray Card -->
-        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
-            <StackPanel>
-                <TextBlock Text="Windows Startup &amp; Background Tray" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
-
-                <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Start with Windows" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="{Binding StartupRegistryStatus}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Register DSFlow to launch silently in the System Tray when Windows starts"
-                                     IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
-
-                <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Start Minimized to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Launch hidden in the zero-WPF System Tray daemon while running RGB cycling and controller features."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Keep the dashboard closed on launch and run strictly in the System Tray"
-                                     IsChecked="{Binding StartMinimizedToTray, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
-
-                <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Minimize to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Minimizing immediately unloads the WPF UI process so background RAM drops to ~4–8 MB."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Unload the UI window into the tray whenever minimized"
-                                     IsChecked="{Binding MinimizeToTray, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
-
-                <Grid>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Close Window to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Clicking close (×) keeps DSFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Keep the background controller daemon running when closing the dashboard"
-                                     IsChecked="{Binding CloseToTray, Mode=TwoWay}" />
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- Controller Behavior & Fullscreen Battery Overlay Toast -->
-        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
-            <StackPanel>
-                <Grid Margin="0,0,0,14">
-                    <TextBlock Text="Controller Behavior &amp; Fullscreen Battery Overlay" Style="{StaticResource CardHeaderStyle}" VerticalAlignment="Center" />
-                    <Button HorizontalAlignment="Right" Content="Preview Overlay Toast"
-                            Style="{StaticResource SecondaryActionButtonStyle}"
-                            ToolTip="Display a live click-through fullscreen battery toast preview without stealing focus"
-                            Command="{Binding PreviewOverlayToastCommand}" />
-                </Grid>
-
-                <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Auto-Apply Active Profile on Connect / Reconnect" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Automatically restores RGB cycling, adaptive triggers, player LEDs, and emulation mode on connect."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Re-apply your active profile automatically every time a controller reconnects"
-                                     IsChecked="{Binding AutoApplyProfileOnConnect, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
-
-                <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Reset Controller &amp; Release Virtual Pad on Exit" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Cleanly clears adaptive triggers, stops rumble motors, releases LEDs, and disconnects ViGEm on exit."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Restore controller hardware to neutral defaults when quitting DSFlow"
-                                     IsChecked="{Binding ResetControllerOnExit, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
-
-                <Grid Margin="0,0,0,12">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Fullscreen-Friendly Click-Through Battery Overlay" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Renders a theme-matched overlay toast over borderless fullscreen games (WS_EX_TOPMOST + NOACTIVATE + TRANSPARENT) without Alt-Tabbing."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Show sleek click-through battery toasts over games without stealing focus"
-                                     IsChecked="{Binding EnableFullscreenOverlayToast, Mode=TwoWay}" />
-                </Grid>
-
-                <Grid Margin="0,0,0,12">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Enable Low &amp; Critical Battery Alerts" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Notify when wireless controller battery drops below the Low or Critical thresholds."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Trigger alerts at Low and Critical battery levels"
-                                     IsChecked="{Binding EnableLowBatteryNotifications, Mode=TwoWay}" />
-                </Grid>
-
-                <Grid Margin="0,0,0,12">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Notify on Full Charge (100%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Show a confirmation toast when your controller reaches 100% battery charge."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Alert when charging completes at 100%"
-                                     IsChecked="{Binding NotifyOnFullCharge, Mode=TwoWay}" />
-                </Grid>
-
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="180" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Overlay Screen Corner" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
-                    <ComboBox Grid.Column="1"
-                              ToolTip="Choose which screen corner displays the fullscreen battery overlay toast"
-                              ItemsSource="{Binding AvailableOverlayPositions}"
-                              SelectedItem="{Binding OverlayPosition, Mode=TwoWay}" />
-                </Grid>
-
-                <Grid Margin="0,4,0,4">
-                    <TextBlock Text="Low-Battery Alert Threshold" Style="{StaticResource FieldLabelStyle}" />
-                    <controls:EditableNumericReadout Value="{Binding LowBatteryThresholdPercent, Mode=TwoWay}" Minimum="10" Maximum="40" FormatString="0" Suffix="%" IsInteger="True" />
-                </Grid>
-                <Slider Minimum="10" Maximum="40" TickFrequency="5" IsSnapToTickEnabled="True"
-                        ToolTip="Battery percentage that triggers the Low Battery warning toast"
-                        Value="{Binding LowBatteryThresholdPercent, Mode=TwoWay}" Margin="0,0,0,10" />
-
-                <Grid Margin="0,0,0,4">
-                    <TextBlock Text="Critical Battery Alert Threshold" Style="{StaticResource FieldLabelStyle}" />
-                    <controls:EditableNumericReadout Value="{Binding CriticalBatteryThresholdPercent, Mode=TwoWay}" Minimum="5" Maximum="25" FormatString="0" Suffix="%" IsInteger="True" />
-                </Grid>
-                <Slider Minimum="5" Maximum="25" TickFrequency="5" IsSnapToTickEnabled="True"
-                        ToolTip="Battery percentage that triggers the Critical Battery warning toast"
-                        Value="{Binding CriticalBatteryThresholdPercent, Mode=TwoWay}" />
-            </StackPanel>
-        </Border>
-
-        <!-- GitHub Auto-Updater Card -->
-        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
-            <StackPanel>
-                <Grid Margin="0,0,0,12">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Updates" Style="{StaticResource CardHeaderStyle}" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                    BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CurrentVersionText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11"
-                                           Foreground="{DynamicResource TextSecondaryBrush}" />
-                            </Border>
-                            <Border Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}"
-                                    BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center"
-                                    Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}">
-                                <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}">
-                                    <Run Text="NEW " />
-                                    <Run Text="{Binding LatestVersionText, Mode=OneWay}" />
+                                    </TextBlock.Style>
                                 </TextBlock>
+                                <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0"
+                                         FontSize="12"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         CaretBrush="{DynamicResource AccentBrush}"
+                                         VerticalContentAlignment="Center" />
+                            </Grid>
+                            <Button Grid.Column="1"
+                                    Content="×"
+                                    FontSize="13"
+                                    Padding="4,0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Foreground="{DynamicResource TextMutedBrush}"
+                                    Cursor="Hand"
+                                    ToolTip="Clear search"
+                                    Visibility="{Binding IsSearching, Converter={StaticResource BoolToVis}}"
+                                    Command="{Binding ClearSearchCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- GENERAL -->
+                    <TextBlock Text="GENERAL" Style="{StaticResource EyebrowLabelStyle}" Margin="10,2,0,6" />
+                    <Button Content="Startup &amp; Tray"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.StartupTray}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.StartupTray}" />
+                    <Button Content="Appearance &amp; Style"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.AppearanceStyle}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.AppearanceStyle}" />
+                    <Button Content="Notifications &amp; Overlay"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.NotificationsOverlay}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.NotificationsOverlay}" />
+
+                    <!-- HARDWARE & DRIVERS -->
+                    <TextBlock Text="HARDWARE &amp; DRIVERS" Style="{StaticResource EyebrowLabelStyle}" Margin="10,14,0,6" />
+                    <Button Content="Controller Packs"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.ControllerPacks}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.ControllerPacks}" />
+                    <Button Content="Drivers &amp; Updates"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.DriversUpdates}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.DriversUpdates}" />
+
+                    <!-- DATA & HELP -->
+                    <TextBlock Text="DATA &amp; HELP" Style="{StaticResource EyebrowLabelStyle}" Margin="10,14,0,6" />
+                    <Button Content="Backup &amp; Data"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.BackupData}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.BackupData}" />
+                    <Button Content="Troubleshooting"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.Troubleshooting}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.Troubleshooting}" />
+                    <Button Content="About"
+                            Style="{StaticResource SettingsCategoryButtonStyle}"
+                            Tag="{Binding SelectedCategory, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static vm:SettingsCategory.About}}"
+                            Command="{Binding SelectCategoryCommand}"
+                            CommandParameter="{x:Static vm:SettingsCategory.About}" />
+                </StackPanel>
+            </Border>
+
+            <!-- RIGHT CONTENT AREA: Renders Active Category (or Matching Cards During Search) -->
+            <StackPanel Grid.Column="2">
+                <!-- Empty Search State -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowNoSearchResults, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
+                    <StackPanel HorizontalAlignment="Center" Margin="0,12">
+                        <TextBlock Text="No matching settings found" Style="{StaticResource CardHeaderStyle}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Try searching for themes, accent, tray, overlay, packs, ViGEmBus, updates, or AppData."
+                                   Style="{StaticResource FieldLabelStyle}" Margin="0,6,0,12" HorizontalAlignment="Center" />
+                        <Button Content="Clear Search" Style="{StaticResource SecondaryActionButtonStyle}"
+                                HorizontalAlignment="Center" Command="{Binding ClearSearchCommand}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 1. APPEARANCE & STYLE -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowAppearanceSection, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Appearance &amp; Themes" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                        <TextBlock Text="Curated low-fatigue palettes that switch instantaneously without restarting."
+                                   Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,16" />
+
+                        <!-- 4 Eye-Comfort Theme Cards -->
+                        <ItemsControl ItemsSource="{Binding ThemeOptions}" Margin="0,0,0,20">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Cursor="Hand"
+                                            Margin="0,0,10,10"
+                                            Padding="0"
+                                            BorderThickness="0"
+                                            Background="Transparent"
+                                            HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Stretch"
+                                            ToolTip="{Binding Description}"
+                                            Command="{Binding DataContext.SelectThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Id}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="ThemeCard" CornerRadius="10" Padding="12">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                                            <Setter Property="BorderThickness" Value="1" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                                    <Setter Property="BorderThickness" Value="1.5" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <ContentPresenter />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+
+                                        <StackPanel>
+                                            <Border Height="38" CornerRadius="6"
+                                                    Background="{Binding SwatchCanvas}"
+                                                    BorderBrush="{Binding SwatchBorder}" BorderThickness="1"
+                                                    Padding="6" Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="18" />
+                                                        <ColumnDefinition Width="6" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" CornerRadius="3" Background="{Binding SwatchCard}" />
+                                                    <Border Grid.Column="2" CornerRadius="3" Background="{Binding SwatchCard}" BorderBrush="{Binding SwatchBorder}" BorderThickness="1" />
+                                                </Grid>
+                                            </Border>
+                                            <Grid>
+                                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                        Width="16" Height="16" CornerRadius="8"
+                                                        Background="{DynamicResource AccentBrush}"
+                                                        Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                                                    <Path Data="{StaticResource IconCheckmark}"
+                                                          Stroke="{DynamicResource AccentForegroundBrush}"
+                                                          StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                          Stretch="Uniform" Width="9" Height="9" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Description}" FontSize="11"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Full Custom Accent Color Studio (Matching LightingView Custom Swatches!) -->
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,16" />
+
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Accent Color" FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Click any swatch to apply, drag to reorder, right-click to Edit/Delete, or click + to pick any custom HEX/RGB/Spectrum color."
+                                           Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button Content="+ Custom Color"
+                                        Style="{StaticResource PrimaryActionButtonStyle}"
+                                        Command="{Binding AddCustomAccentSwatchCommand}"
+                                        ToolTip="Open full 2D Spectrum, Hue Bar, HEX, Eyedropper &amp; RGB color picker"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Reset to Defaults"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Command="{Binding ResetAccentSwatchesCommand}"
+                                        ToolTip="Restore default curated accent swatches" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding AccentSwatches}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="9"
+                                            Padding="10,8"
+                                            Margin="0,0,8,8"
+                                            Cursor="Hand"
+                                            AllowDrop="True"
+                                            PreviewMouseLeftButtonDown="OnAccentSwatchMouseDown"
+                                            MouseMove="OnAccentSwatchMouseMove"
+                                            PreviewMouseLeftButtonUp="OnAccentSwatchMouseUp"
+                                            DragOver="OnAccentSwatchDragOver"
+                                            Drop="OnAccentSwatchDrop"
+                                            ToolTip="Click to apply accent • Drag to reorder • Right-click to Edit or Delete">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                                <Setter Property="BorderThickness" Value="1" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter Property="BorderThickness" Value="1.5" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Border.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Apply Accent Color" Click="OnContextApplyAccentClick" />
+                                                <MenuItem Header="Edit Color..." Click="OnContextEditAccentClick" />
+                                                <Separator />
+                                                <MenuItem Header="Delete Swatch" Click="OnContextDeleteAccentClick" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="16" Height="16" CornerRadius="8" Background="{Binding Hex}"
+                                                    BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Margin="0,0,8,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                <TextBlock Text="{Binding Hex}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10"
+                                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. STARTUP & TRAY -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowStartupTraySection, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Windows Startup &amp; Background Tray" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
+
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Start with Windows" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding StartupRegistryStatus}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Start Minimized to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Launch hidden in the zero-WPF System Tray daemon while running RGB cycling and controller features."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding StartMinimizedToTray, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Minimize to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Minimizing immediately unloads the WPF UI process so background RAM drops to ~4–8 MB."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding MinimizeToTray, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Close Window to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Clicking close (×) keeps DSFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding CloseToTray, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Auto-Apply Active Profile on Connect / Reconnect" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Automatically restores RGB cycling, adaptive triggers, player LEDs, and emulation mode on connect."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding AutoApplyProfileOnConnect, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
+
+                        <Grid>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Reset Controller &amp; Release Virtual Pad on Exit" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Cleanly clears adaptive triggers, stops rumble motors, releases LEDs, and disconnects all ViGEm virtual pads on exit."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding ResetControllerOnExit, Mode=TwoWay}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. NOTIFICATIONS & OVERLAY -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowNotificationsSection, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <TextBlock Text="Battery Notifications &amp; Fullscreen Overlay" Style="{StaticResource CardHeaderStyle}" VerticalAlignment="Center" />
+                            <Button HorizontalAlignment="Right" Content="Preview Overlay Toast"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    ToolTip="Display a live click-through fullscreen battery toast preview without stealing focus"
+                                    Command="{Binding PreviewOverlayToastCommand}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Fullscreen-Friendly Click-Through Battery Overlay" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Renders a theme-matched overlay toast over borderless fullscreen games (WS_EX_TOPMOST + NOACTIVATE + TRANSPARENT) without Alt-Tabbing."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding EnableFullscreenOverlayToast, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Enable Low &amp; Critical Battery Alerts" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Notify when wireless controller battery drops below the Low or Critical thresholds."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding EnableLowBatteryNotifications, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Notify on Full Charge (100%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Show a confirmation toast when your controller reaches 100% battery charge."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding NotifyOnFullCharge, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="180" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Overlay Screen Corner" VerticalAlignment="Center" Style="{StaticResource FieldLabelStyle}" />
+                            <ComboBox Grid.Column="1"
+                                      ToolTip="Choose which screen corner displays the fullscreen battery overlay toast"
+                                      ItemsSource="{Binding AvailableOverlayPositions}"
+                                      SelectedItem="{Binding OverlayPosition, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Grid Margin="0,4,0,4">
+                            <TextBlock Text="Low-Battery Alert Threshold" Style="{StaticResource FieldLabelStyle}" />
+                            <controls:EditableNumericReadout Value="{Binding LowBatteryThresholdPercent, Mode=TwoWay}" Minimum="10" Maximum="40" FormatString="0" Suffix="%" IsInteger="True" />
+                        </Grid>
+                        <Slider Minimum="10" Maximum="40" TickFrequency="5" IsSnapToTickEnabled="True"
+                                Value="{Binding LowBatteryThresholdPercent, Mode=TwoWay}" Margin="0,0,0,10" />
+
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="Critical Battery Alert Threshold" Style="{StaticResource FieldLabelStyle}" />
+                            <controls:EditableNumericReadout Value="{Binding CriticalBatteryThresholdPercent, Mode=TwoWay}" Minimum="5" Maximum="25" FormatString="0" Suffix="%" IsInteger="True" />
+                        </Grid>
+                        <Slider Minimum="5" Maximum="25" TickFrequency="5" IsSnapToTickEnabled="True"
+                                Value="{Binding CriticalBatteryThresholdPercent, Mode=TwoWay}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. CONTROLLER PACKS -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowPacksSection, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Controller Packs" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                        <TextBlock Text="Optional downloadable 1:1 vector packs and hardware presets cached centrally in %AppData%\DSFlow\Packs\ to keep DSFlow.exe ultra-lightweight."
+                                   Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,14" TextWrapping="Wrap" />
+
+                        <ItemsControl ItemsSource="{Binding PackItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource InsetSurfaceStyle}" Padding="14" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Margin="0,0,14,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                        <Border Background="{DynamicResource CardSurfaceBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding SizeLabel}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
+                                                        </Border>
+                                                        <Border Background="{DynamicResource StatusSuccessSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="INSTALLED" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource StatusSuccessBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,2" />
+                                                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="{Binding PrimaryButtonText}"
+                                                            Style="{StaticResource PrimaryActionButtonStyle}"
+                                                            IsEnabled="{Binding IsDownloading, Converter={StaticResource InvBool}}"
+                                                            Command="{Binding DataContext.DownloadOrUpdatePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding Id}"
+                                                            Margin="0,0,6,0" />
+                                                    <Button Content="Delete"
+                                                            Style="{StaticResource DangerActionButtonStyle}"
+                                                            Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}"
+                                                            IsEnabled="{Binding IsDownloading, Converter={StaticResource InvBool}}"
+                                                            Command="{Binding DataContext.DeletePackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding Id}" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <ProgressBar Value="{Binding DownloadProgress}" Maximum="100" Height="4" Margin="0,10,0,0"
+                                                         Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}"
+                                                         Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. DRIVERS & UPDATES -->
+                <StackPanel Visibility="{Binding ShowDriversUpdatesSection, Converter={StaticResource BoolToVis}}">
+                    <!-- Smart Driver Manager -->
+                    <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Windows Kernel Drivers" Style="{StaticResource CardHeaderStyle}" />
+                                    <TextBlock Text="{Binding DriverSectionStatus}" Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Content="Check for Updates"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        IsEnabled="{Binding IsCheckingDriverUpdates, Converter={StaticResource InvBool}}"
+                                        Command="{Binding CheckDriverUpdatesCommand}" />
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding DriverItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource InsetSurfaceStyle}" Padding="14" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Margin="0,0,14,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                            <Border Background="{DynamicResource StatusSuccessSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="READY" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource StatusSuccessBrush}" />
+                                                            </Border>
+                                                            <Border Background="{DynamicResource StatusWarningSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="UPDATE AVAILABLE" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource StatusWarningBrush}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,2" />
+                                                        <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                                    </StackPanel>
+
+                                                    <Button Grid.Column="1" VerticalAlignment="Center"
+                                                            Content="{Binding ActionButtonText}"
+                                                            Style="{StaticResource PrimaryActionButtonStyle}"
+                                                            IsEnabled="{Binding IsInstalling, Converter={StaticResource InvBool}}"
+                                                            Command="{Binding DataContext.InstallDriverCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding Id}" />
+                                                </Grid>
+
+                                                <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" Height="4" Margin="0,10,0,0"
+                                                             Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}"
+                                                             Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- GitHub Auto-Updater -->
+                    <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="App Updates" Style="{StaticResource CardHeaderStyle}" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                                BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CurrentVersionText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </Border>
+                                        <Border Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}">
+                                                <Run Text="NEW " />
+                                                <Run Text="{Binding LatestVersionText, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding UpdateStatusMessage}" Style="{StaticResource FieldLabelStyle}" Margin="0,4,0,0" />
+                                </StackPanel>
+
+                                <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Content="Check for Updates"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Command="{Binding CheckForUpdatesCommand}"
+                                        IsEnabled="{Binding IsCheckingUpdates, Converter={StaticResource InvBool}}" />
+                            </Grid>
+
+                            <Grid Margin="0,4,0,12">
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Automatically check for updates on startup" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="Checks GitHub Releases silently 15 seconds after startup with zero idle RAM overhead."
+                                               Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                 IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Border Style="{StaticResource InsetSurfaceStyle}"
+                                    Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}"
+                                    Margin="0,4,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ReleaseNotesSummary}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                                    <StackPanel Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="Downloading DSFlow.exe..." Style="{StaticResource FieldLabelStyle}" />
+                                            <TextBlock Text="{Binding DownloadProgressPercent, StringFormat='{}{0:0}%'}"
+                                                       HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        </Grid>
+                                        <ProgressBar Value="{Binding DownloadProgressPercent}" Maximum="100" Height="5"
+                                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
+                                    </StackPanel>
+
+                                    <Button Content="Update Now"
+                                            Style="{StaticResource PrimaryActionButtonStyle}"
+                                            HorizontalAlignment="Left"
+                                            Command="{Binding DownloadAndInstallUpdateCommand}" />
+                                </StackPanel>
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="{Binding UpdateStatusMessage}" Style="{StaticResource FieldLabelStyle}" Margin="0,4,0,0" />
-                    </StackPanel>
+                    </Border>
+                </StackPanel>
 
-                    <Button HorizontalAlignment="Right" VerticalAlignment="Center"
-                            Content="Check for Updates"
-                            Style="{StaticResource SecondaryActionButtonStyle}"
-                            ToolTip="Query GitHub Releases for a newer standalone DSFlow.exe build"
-                            Command="{Binding CheckForUpdatesCommand}"
-                            IsEnabled="{Binding IsCheckingUpdates, Converter={StaticResource InvBool}}" />
-                </Grid>
-
-                <Grid Margin="0,4,0,12">
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock Text="Automatically check for updates on startup" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Checks GitHub Releases silently 15 seconds after startup with zero idle RAM overhead."
-                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                    </StackPanel>
-                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                     ToolTip="Check for new GitHub releases automatically 15s after startup"
-                                     IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}" />
-                </Grid>
-
-                <Border Style="{StaticResource InsetSurfaceStyle}"
-                        Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}"
-                        Margin="0,4,0,0">
+                <!-- 6. BACKUP & DATA (Centralized %AppData%\DSFlow\) -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowBackupDataSection, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock Text="{Binding ReleaseNotesSummary}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                        <TextBlock Text="Centralized AppData Storage &amp; Cache" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                        <TextBlock Text="{Binding CacheStatusMessage}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,14" />
 
-                        <StackPanel Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
-                            <Grid Margin="0,0,0,4">
-                                <TextBlock Text="Downloading DSFlow.exe..." Style="{StaticResource FieldLabelStyle}" />
-                                <TextBlock Text="{Binding DownloadProgressPercent, StringFormat='{}{0:0}%'}"
-                                           HorizontalAlignment="Right" FontFamily="{StaticResource MonoFontFamily}" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimaryBrush}" />
-                            </Grid>
-                            <ProgressBar Value="{Binding DownloadProgressPercent}" Maximum="100" Height="5"
-                                         Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBackgroundBrush}" />
-                        </StackPanel>
+                        <Border Style="{StaticResource InsetSurfaceStyle}" Padding="14" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="CONTROLLER PACKS &amp; DRIVER CACHE (%AppData%\DSFlow\)" Style="{StaticResource EyebrowLabelStyle}" />
+                                <TextBlock Text="{Binding RoamingAppDataDirectory}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,4" TextWrapping="Wrap" />
+                                <TextBlock FontFamily="{StaticResource MonoFontFamily}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap">
+                                    <Run Text="Packs: " /><Run Text="{Binding PacksDirectory, Mode=OneWay}" />
+                                    <LineBreak />
+                                    <Run Text="Drivers: " /><Run Text="{Binding DriversDirectory, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
 
-                        <Button Content="Update Now"
-                                Style="{StaticResource PrimaryActionButtonStyle}"
-                                HorizontalAlignment="Left"
-                                ToolTip="Download the new DSFlow.exe, delete the old binary, replace in exact path, and restart"
-                                Command="{Binding DownloadAndInstallUpdateCommand}" />
+                        <Border Style="{StaticResource InsetSurfaceStyle}" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="PROFILES &amp; LOCAL SETTINGS (%LocalAppData%\DSFlow\)" Style="{StaticResource EyebrowLabelStyle}" />
+                                <TextBlock Text="{Binding StorageDirectory}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel>
+                            <Button Content="Open %AppData%\DSFlow Folder"
+                                    Style="{StaticResource PrimaryActionButtonStyle}"
+                                    Command="{Binding OpenRoamingAppDataFolderCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Clear Cached Installer Files"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Command="{Binding ClearCachedDriverInstallersCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Open Profiles Folder"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Command="{Binding OpenProfilesFolderCommand}"
+                                    Margin="0,0,0,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 7. TROUBLESHOOTING -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowTroubleshootingSection, Converter={StaticResource BoolToVis}}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Hardware &amp; Virtual Bus Troubleshooting" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
+                        <TextBlock Text="{Binding TroubleshootingStatus}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                        <WrapPanel>
+                            <Button Content="Scan Controllers Now"
+                                    Style="{StaticResource PrimaryActionButtonStyle}"
+                                    Command="{Binding ScanControllersNowCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Disconnect All Virtual Controllers"
+                                    Style="{StaticResource DangerActionButtonStyle}"
+                                    ToolTip="Immediately detach every ViGEm virtual controller across P1–P4 and release the ViGEmBus client"
+                                    Command="{Binding ResetAllVirtualControllersCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Retry ViGEmBus Detection"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Command="{Binding RetryViGEmDetectionCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Recalibrate Gyro Zero Bias"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Command="{Binding RecalibrateGyroNowCommand}"
+                                    Margin="0,0,0,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 8. ABOUT -->
+                <Border Style="{StaticResource SectionCardStyle}"
+                        Visibility="{Binding ShowAboutSection, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
+                        <TextBlock Text="DSFlow v1.4.1 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
+                        <TextBlock Text="Created by Suzuka009 with Antigravity / Gemini AI Co-Developer. Single standalone DSFlow.exe with zero sidecar files."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
             </StackPanel>
-        </Border>
-
-        <!-- About Card -->
-        <Border Style="{StaticResource SectionCardStyle}">
-            <StackPanel>
-                <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                <TextBlock Text="DSFlow v1.4.0 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
-                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
-                <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
-                    <Run Text="Profiles, Packs &amp; Config Path: " />
-                    <Run Text="{Binding StorageDirectory, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" />
-                </TextBlock>
-            </StackPanel>
-        </Border>
+        </Grid>
     </StackPanel>
 </UserControl>

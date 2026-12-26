@@ -4,12 +4,19 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:controls="clr-namespace:DualSenseFlow.Controls">
     <StackPanel>
-        <!-- Header -->
-        <StackPanel Margin="0,0,0,20">
-            <TextBlock Text="Motion, Touchpad &amp; Stick Diagnostics" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Precision Analog Stick Drift &amp; Circularity Tester, live 6-axis IMU gyro aiming, and capacitive touchpad mouse controls."
-                       Style="{StaticResource PageSubtitleStyle}" />
-        </StackPanel>
+        <!-- Header (Hardware-Adaptive) -->
+        <Grid Margin="0,0,0,20">
+            <StackPanel>
+                <TextBlock Text="{Binding PageTitle}" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="{Binding PageSubtitle}" Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+            <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Style="{StaticResource InsetSurfaceStyle}" Padding="12,6">
+                <TextBlock Text="{Binding ActiveControllerBadge}"
+                           FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}" />
+            </Border>
+        </Grid>
 
         <!-- Dedicated Live Analog Stick & Stick Drift Tester Card (All Controllers) -->
         <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
@@ -68,7 +75,10 @@
                                             <Style TargetType="Border">
                                                 <Setter Property="Background" Value="{DynamicResource StatusSuccessSubtleBrush}" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsLeftDriftWarning}" Value="True">
+                                                    <DataTrigger Binding="{Binding LeftHealthStatus}" Value="ActiveMoving">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding LeftHealthStatus}" Value="DriftDetected">
                                                         <Setter Property="Background" Value="{DynamicResource StatusWarningSubtleBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -79,7 +89,10 @@
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Foreground" Value="{DynamicResource StatusSuccessBrush}" />
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsLeftDriftWarning}" Value="True">
+                                                        <DataTrigger Binding="{Binding LeftHealthStatus}" Value="ActiveMoving">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding LeftHealthStatus}" Value="DriftDetected">
                                                             <Setter Property="Foreground" Value="{DynamicResource StatusDangerBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -126,7 +139,10 @@
                                             <Style TargetType="Border">
                                                 <Setter Property="Background" Value="{DynamicResource StatusSuccessSubtleBrush}" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsRightDriftWarning}" Value="True">
+                                                    <DataTrigger Binding="{Binding RightHealthStatus}" Value="ActiveMoving">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding RightHealthStatus}" Value="DriftDetected">
                                                         <Setter Property="Background" Value="{DynamicResource StatusWarningSubtleBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -137,7 +153,10 @@
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Foreground" Value="{DynamicResource StatusSuccessBrush}" />
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsRightDriftWarning}" Value="True">
+                                                        <DataTrigger Binding="{Binding RightHealthStatus}" Value="ActiveMoving">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding RightHealthStatus}" Value="DriftDetected">
                                                             <Setter Property="Foreground" Value="{DynamicResource StatusDangerBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -294,9 +313,15 @@
 
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="Activation Trigger" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
-                        <ComboBox ToolTip="Activate gyro aiming Always On, while holding L2/L1, or while touching the touchpad"
-                                  ItemsSource="{Binding AvailableGyroActivations}"
-                                  SelectedItem="{Binding GyroActivationMode, Mode=TwoWay}" />
+                        <ComboBox ToolTip="{Binding ActivationTriggerTooltip}"
+                                  ItemsSource="{Binding AvailableGyroActivationOptions}"
+                                  SelectedItem="{Binding SelectedGyroActivationOption, Mode=TwoWay}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
                 </Grid>
 

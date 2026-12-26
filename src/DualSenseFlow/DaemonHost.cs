@@ -19,103 +19,125 @@ internal static class DaemonHost
             a.Equals(StartupRegistryService.MinimizedArgument, StringComparison.OrdinalIgnoreCase) ||
             a.Equals("-m", StringComparison.OrdinalIgnoreCase));
 
-        using var daemonMutex = new Mutex(initiallyOwned: true, DaemonMutexName, out bool createdNew);
-        if (!createdNew)
-        {
-            // Daemon is already running! If user double-clicked DSFlow.exe (not --minimized),
-            // signal the daemon to launch/focus the disposable --ui process.
-            if (!startMinimized)
-            {
-                SignalExistingDaemonToOpenUi();
-            }
-            return 0;
-        }
-
-        using var openUiEvent = new EventWaitHandle(false, EventResetMode.AutoReset, OpenUiEventName);
-        using var shutdownCts = new CancellationTokenSource();
-
-        // Construct ultra-lightweight pure-C# hardware & tray services (ZERO WPF, ZERO WinForms)
-        using var hidService = new DualSenseHidService();
-        using var rgbService = new RgbAnimationService(hidService);
-        using var viGEmService = new ViGEmService();
-        var touchpadGyroService = new TouchpadGyroService();
-        var profileStorage = new ProfileStorageService();
-        var startupRegistry = new StartupRegistryService();
-
-        using var coordinator = new ControllerCoordinatorService(
-            hidService,
-            rgbService,
-            viGEmService,
-            touchpadGyroService,
-            profileStorage,
-            startupRegistry);
-
-        NativeTrayService? trayService = null;
-        void RequestExit() => trayService?.RequestQuit();
-
-        using var updater = new GitHubUpdateService(profileStorage, RequestExit);
-        using var ipcServer = new IpcServerService(coordinator, updater, RequestExit);
-
-        trayService = new NativeTrayService(
-            coordinator,
-            updater,
-            openUiAction: LaunchOrFocusUiProcess,
-            exitAction: RequestExit);
-
-        // Start background engine immediately (HID auto-detect + Continuous RGB Rainbow Cycle + ViGEm)
-        coordinator.Start();
-        ipcServer.Start();
-        updater.ScheduleStartupCheckIfEnabled();
-
-        // Background listener for second-instance DSFlow.exe launches -> spawns --ui
-        var listenerTask = Task.Run(() =>
-        {
-            var handles = new WaitHandle[] { openUiEvent, shutdownCts.Token.WaitHandle };
-            while (!shutdownCts.IsCancellationRequested)
-            {
-                int idx = WaitHandle.WaitAny(handles);
-                if (idx == 0)
-                {
-                    LaunchOrFocusUiProcess();
-                }
-                else
-                {
-                    break;
-                }
-            }
-        });
-
-        // If user double-clicked DSFlow.exe normally (not --minimized and not configured to start minimized),
-        // launch the disposable --ui window immediately alongside the daemon.
-        bool shouldOpenUi = !startMinimized && !profileStorage.Settings.StartMinimizedToTray;
-        if (shouldOpenUi)
-        {
-            LaunchOrFocusUiProcess();
-        }
-
-        // Aggressively compact heap & trim OS working set right after startup initialization
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(1500).ConfigureAwait(false);
-            MemoryTrimHelper.CompactAndTrimWorkingSet();
-        });
-
-        // Enter native Win32 Shell_NotifyIconW message loop (blocks until Tray -> Exit or Auto-Update)
+        Mutex? daemonMutex = null;
+        bool createdNew;
         try
         {
-            trayService.RunMessageLoop();
+            daemonMutex = new Mutex(initiallyOwned: true, @"Global\DSFlow_Daemon_Mutex", out createdNew);
         }
-        finally
+        catch
         {
-            shutdownCts.Cancel();
-            try { listenerTask.Wait(500); } catch { /* ignore */ }
-            trayService.Dispose();
-            ipcServer.Dispose();
-            updater.Dispose();
-            coordinator.ShutdownCleanly();
+            daemonMutex = new Mutex(initiallyOwned: true, DaemonMutexName, out createdNew);
         }
 
-        return 0;
+        using (daemonMutex)
+        {
+            if (!createdNew)
+            {
+                if (!startMinimized)
+                {
+                    SignalExistingDaemonToOpenUi();
+                }
+                return 0;
+            }
+
+            using var openUiEvent = new EventWaitHandle(false, EventResetMode.AutoReset, OpenUiEventName);
+            using var shutdownCts = new CancellationTokenSource();
+
+            using var hidService = new DualSenseHidService();
+            using var rgbService = new RgbAnimationService(hidService);
+            using var viGEmService = new ViGEmService();
+            var touchpadGyroService = new TouchpadGyroService();
+            var profileStorage = new ProfileStorageService();
+            var startupRegistry = new StartupRegistryService();
+
+            using var coordinator = new ControllerCoordinatorService(
+                hidService,
+                rgbService,
+                viGEmService,
+                touchpadGyroService,
+                profileStorage,
+                startupRegistry);
+
+            NativeTrayService? trayService = null;
+            void RequestExit() => trayService?.RequestQuit();
+
+            using var updater = new GitHubUpdateService(profileStorage, RequestExit);
+            using var ipcServer = new IpcServerService(coordinator, updater, RequestExit);
+
+            trayService = new NativeTrayService(
+                coordinator,
+                updater,
+                openUiAction: LaunchOrFocusUiProcess,
+                exitAction: RequestExit);
+
+            // Idempotent emergency cleanup invoked on normal exit, ProcessExit, or UnhandledException
+            int cleanedUp = 0;
+            void CleanupOnce()
+            {
+                if (Interlocked.Exchange(ref cleanedUp, 1) != 0)
+                    return;
+
+                try { shutdownCts.Cancel(); } catch { /* ignore */ }
+                try { trayService?.Dispose(); } catch { /* ignore */ }
+                try { ipcServer.Dispose(); } catch { /* ignore */ }
+                try { updater.Dispose(); } catch { /* ignore */ }
+                try { coordinator.ShutdownCleanly(); } catch { /* ignore */ }
+            }
+
+            void OnProcessExit(object? s, EventArgs e) => CleanupOnce();
+            void OnUnhandledException(object s, UnhandledExceptionEventArgs e) => CleanupOnce();
+
+            AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+            AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+
+            coordinator.Start();
+            ipcServer.Start();
+            updater.ScheduleStartupCheckIfEnabled();
+
+            var listenerTask = Task.Run(() =>
+            {
+                var handles = new WaitHandle[] { openUiEvent, shutdownCts.Token.WaitHandle };
+                while (!shutdownCts.IsCancellationRequested)
+                {
+                    int idx = WaitHandle.WaitAny(handles);
+                    if (idx == 0)
+                    {
+                        LaunchOrFocusUiProcess();
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+            });
+
+            bool shouldOpenUi = !startMinimized && !profileStorage.Settings.StartMinimizedToTray;
+            if (shouldOpenUi)
+            {
+                LaunchOrFocusUiProcess();
+            }
+
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1500).ConfigureAwait(false);
+                MemoryTrimHelper.CompactAndTrimWorkingSet();
+            });
+
+            try
+            {
+                trayService.RunMessageLoop();
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
+                AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
+                CleanupOnce();
+                try { listenerTask.Wait(500); } catch { /* ignore */ }
+            }
+
+            return 0;
+        }
     }
 
     public static void LaunchOrFocusUiProcess()

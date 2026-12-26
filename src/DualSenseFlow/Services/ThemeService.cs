@@ -29,6 +29,7 @@ public sealed record AccentDescriptor(
 public sealed class ThemeService
 {
     private const string ThemeUriMarker = "Themes/";
+    private const string ControlOverridesMarker = "ControlOverrides.xaml";
 
     public static IReadOnlyList<ThemeDescriptor> AvailableThemes { get; } =
     [
@@ -48,6 +49,7 @@ public sealed class ThemeService
 
     private readonly IpcClientService _ipc;
     private ResourceDictionary? _activeThemeDictionary;
+    private ResourceDictionary? _controlOverridesDictionary;
 
     public AppThemeId CurrentTheme { get; private set; } = AppThemeId.StealthOled;
     public AppAccentId CurrentAccent { get; private set; } = AppAccentId.MonochromeSilver;
@@ -117,7 +119,8 @@ public sealed class ThemeService
             {
                 var initial = merged.FirstOrDefault(d =>
                     d.Source is not null &&
-                    d.Source.OriginalString.Contains(ThemeUriMarker, StringComparison.OrdinalIgnoreCase));
+                    d.Source.OriginalString.Contains(ThemeUriMarker, StringComparison.OrdinalIgnoreCase) &&
+                    !d.Source.OriginalString.Contains(ControlOverridesMarker, StringComparison.OrdinalIgnoreCase));
                 if (initial is not null)
                     merged.Remove(initial);
             }
@@ -140,11 +143,38 @@ public sealed class ThemeService
             app.Resources["AccentSubtleBrush"] = Freeze(new SolidColorBrush(subtleColor));
             app.Resources["AccentForegroundBrush"] = Freeze(new SolidColorBrush(fgOnAccent));
 
+            // Dynamic tokens for Modern Crisp White Pill Slider & Proposal 02 Dropdown Chevron
+            if (isLight)
+            {
+                app.Resources["SliderFillBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(27, 29, 35)));
+                app.Resources["SliderGlowColor"] = MediaColor.FromArgb(90, 27, 29, 35);
+                app.Resources["SliderTrackRecessedBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(227, 223, 214)));
+                app.Resources["SliderTrackBorderBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(197, 192, 180)));
+                app.Resources["SliderThumbBorderBrush"] = Freeze(new SolidColorBrush(MediaColor.FromArgb(40, 255, 255, 255)));
+                app.Resources["ChevronInkBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(27, 29, 35)));
+                app.Resources["ChevronGlowColor"] = MediaColor.FromArgb(110, 27, 29, 35);
+                app.Resources["ChevronHoverBorderBrush"] = Freeze(new SolidColorBrush(MediaColor.FromArgb(90, 27, 29, 35)));
+            }
+            else
+            {
+                app.Resources["SliderFillBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(255, 255, 255)));
+                app.Resources["SliderGlowColor"] = MediaColor.FromRgb(255, 255, 255);
+                app.Resources["SliderTrackRecessedBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(18, 20, 26)));
+                app.Resources["SliderTrackBorderBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(44, 49, 64)));
+                app.Resources["SliderThumbBorderBrush"] = Freeze(new SolidColorBrush(MediaColor.FromArgb(40, 0, 0, 0)));
+                app.Resources["ChevronInkBrush"] = Freeze(new SolidColorBrush(MediaColor.FromRgb(244, 247, 252)));
+                app.Resources["ChevronGlowColor"] = MediaColor.FromRgb(255, 255, 255);
+                app.Resources["ChevronHoverBorderBrush"] = Freeze(new SolidColorBrush(MediaColor.FromArgb(72, 255, 255, 255)));
+            }
+
             try
             {
                 ApplicationAccentColorManager.Apply(accentColor, isLight ? ApplicationTheme.Light : ApplicationTheme.Dark);
             }
             catch { /* safe fallback */ }
+
+            // CRITICAL: Re-insert ControlOverrides.xaml LAST so WPF-UI NEVER overrides our custom Slider/ComboBox/Expander styles
+            EnsureControlOverridesLast(merged);
         }
 
         if (persist)
@@ -156,6 +186,29 @@ public sealed class ThemeService
         }
 
         AppearanceChanged?.Invoke(theme, accent);
+    }
+
+    private void EnsureControlOverridesLast(ICollection<ResourceDictionary> merged)
+    {
+        if (_controlOverridesDictionary is not null)
+        {
+            merged.Remove(_controlOverridesDictionary);
+        }
+        else
+        {
+            var existing = merged.FirstOrDefault(d =>
+                d.Source is not null &&
+                d.Source.OriginalString.Contains(ControlOverridesMarker, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+                merged.Remove(existing);
+        }
+
+        var overrides = new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/Themes/ControlOverrides.xaml", UriKind.Absolute)
+        };
+        merged.Add(overrides);
+        _controlOverridesDictionary = overrides;
     }
 
     public static (MediaColor Accent, MediaColor Hover, MediaColor Pressed, MediaColor Subtle, MediaColor Glow, MediaColor ForegroundOnAccent)
