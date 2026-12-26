@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.2.0)'
+        description: 'Release tag to publish (e.g. v1.3.0)'
         required: true
-        default: 'v1.2.0'
+        default: 'v1.3.0'
 
 permissions:
   contents: write
@@ -28,6 +28,21 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Resolve release tag and version
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "${{ inputs.tag }}"
+          } else {
+            "${{ github.ref_name }}"
+          }
+          $cleanVersion = $tag.Trim().TrimStart('v', 'V')
+          $baseVersion = ($cleanVersion -split '[-+]')[0]
+          echo "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          echo "RELEASE_VERSION=$cleanVersion" >> $env:GITHUB_ENV
+          echo "RELEASE_ASSEMBLY_VERSION=$baseVersion.0" >> $env:GITHUB_ENV
+          Write-Host "Resolved Tag=$tag Version=$cleanVersion AssemblyVersion=$baseVersion.0"
+
       - name: Run unit tests
         shell: pwsh
         run: dotnet test DualSenseFlow.sln -c Release --verbosity minimal
@@ -40,6 +55,9 @@ jobs:
             -c Release `
             -r win-x64 `
             --self-contained true `
+            -p:Version=${{ env.RELEASE_VERSION }} `
+            -p:AssemblyVersion=${{ env.RELEASE_ASSEMBLY_VERSION }} `
+            -p:FileVersion=${{ env.RELEASE_ASSEMBLY_VERSION }} `
             -p:PublishSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:IncludeAllContentForSelfExtract=true `
@@ -65,20 +83,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            "${{ inputs.tag }}"
-          } else {
-            "${{ github.ref_name }}"
-          }
+          $tag = "${{ env.RELEASE_TAG }}"
 
           $notes = @"
           ### DSFlow $tag (Standalone Windows x64)
 
-          - **Rebranded to DSFlow**: Clean short name (`DSFlow.exe`) across window title bar, System Tray, notifications, and About screen.
+          - **Ultra-Low-RAM Zero-WPF Background Daemon**: Single `DSFlow.exe` now runs in a pure native Win32 daemon mode by default (zero WPF, zero DirectX, zero WinForms loaded in memory), with a pure Win32 `Shell_NotifyIconW` tray menu and Named Pipe IPC (`DSFlow_IPC`).
+          - **On-Demand Disposable WPF UI (`--ui`)**: Opening DSFlow launches the minimalist WPF dashboard on demand and immediately terminates the UI process when closed or minimized to tray so 100% of WPF/DirectX memory drops to **0 MB**.
+          - **Aggressive Background Memory Floor**: Pre-allocated zero-allocation HID/RGB loops, Workstation GC, and post-init compacting GC + `EmptyWorkingSet` trimming.
+          - **Built-In GitHub Auto-Updater**: Checks GitHub Releases asynchronously 15s after startup (zero idle RAM via transient `HttpClient`), verifies downloaded `DSFlow.exe` PE headers in `%LocalAppData%\DSFlow\updates\`, and performs atomic self-replacement with zero sidecar files.
           - **Strict Single-File Executable**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
-          - **Automatic AppData & Startup Migration**: Stores all settings and JSON profiles strictly in ``%LocalAppData%\DSFlow`` (auto-migrating any previous ``%LocalAppData%\DualSenseFlow`` data on first launch) and cleans up legacy ``DualSenseFlow`` Windows startup registry entries.
-          - **Eye-Comfort Themes & Subtle Accents**: Stealth OLED (default), Obsidian Slate, Brushed Graphite, and Porcelain Light, plus Monochrome Silver, Ice Blue, Muted Emerald, and Warm Amber accents.
-          - **Full DualSense Features**: USB-C & Bluetooth HID (with `0xA2`-seeded CRC-32), Continuous HSV RGB Rainbow Cycle (default), independent Adaptive Triggers, ViGEm Xbox 360 / DS4 emulation, Touchpad mouse, and 6-axis Gyro aiming.
 
           **SHA-256 (`DSFlow.exe`)**: ``${{ env.EXE_SHA256 }}``
           "@

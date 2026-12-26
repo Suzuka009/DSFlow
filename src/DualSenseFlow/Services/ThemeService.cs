@@ -44,7 +44,7 @@ public sealed class ThemeService
         new(AppAccentId.WarmAmber, "Warm Amber", "#E0A458")
     ];
 
-    private readonly ProfileStorageService _profileStorage;
+    private readonly IpcClientService _ipc;
     private ResourceDictionary? _activeThemeDictionary;
 
     public AppThemeId CurrentTheme { get; private set; } = AppThemeId.StealthOled;
@@ -53,14 +53,14 @@ public sealed class ThemeService
 
     public event Action<AppThemeId, AppAccentId>? AppearanceChanged;
 
-    public ThemeService(ProfileStorageService profileStorage)
+    public ThemeService(IpcClientService ipc)
     {
-        _profileStorage = profileStorage;
+        _ipc = ipc;
     }
 
     public void InitializeFromSettings()
     {
-        Apply(_profileStorage.Settings.Theme, _profileStorage.Settings.Accent, persist: false);
+        Apply(_ipc.Settings.Theme, _ipc.Settings.Accent, persist: false);
     }
 
     public void SetTheme(AppThemeId theme) => Apply(theme, CurrentAccent, persist: true);
@@ -76,17 +76,12 @@ public sealed class ThemeService
         var app = System.Windows.Application.Current;
         if (app is not null)
         {
-            // 1. Apply WPF-UI base Light/Dark control chrome (sliders, combos, toggles, scrollbars)
             try
             {
                 ApplicationThemeManager.Apply(isLight ? ApplicationTheme.Light : ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.None, updateAccent: false);
             }
-            catch
-            {
-                // Ignore if WPF-UI backdrop APIs are unavailable on older shells
-            }
+            catch { /* safe fallback */ }
 
-            // 2. Swap active Theme surface palette dictionary cleanly
             string uriPath = theme switch
             {
                 AppThemeId.ObsidianSlate => "Themes/ObsidianSlate.xaml",
@@ -102,7 +97,6 @@ public sealed class ThemeService
             }
             else
             {
-                // Remove initial startup theme dictionary declared in App.xaml
                 var initial = merged.FirstOrDefault(d =>
                     d.Source is not null &&
                     d.Source.OriginalString.Contains(ThemeUriMarker, StringComparison.OrdinalIgnoreCase));
@@ -117,7 +111,6 @@ public sealed class ThemeService
             merged.Add(newDict);
             _activeThemeDictionary = newDict;
 
-            // 3. Apply contrast-adapted subtle Accent resources dynamically
             var (accentColor, hoverColor, subtleColor, fgOnAccent) = ResolveAccentPalette(accent, isLight);
 
             app.Resources["AccentColor"] = accentColor;
@@ -126,22 +119,18 @@ public sealed class ThemeService
             app.Resources["AccentSubtleBrush"] = Freeze(new SolidColorBrush(subtleColor));
             app.Resources["AccentForegroundBrush"] = Freeze(new SolidColorBrush(fgOnAccent));
 
-            // Keep WPF-UI's internal accent controls (ToggleSwitch, Slider, etc.) synced to our subtle accent
             try
             {
                 ApplicationAccentColorManager.Apply(accentColor, isLight ? ApplicationTheme.Light : ApplicationTheme.Dark);
             }
-            catch
-            {
-                // Safe fallback
-            }
+            catch { /* safe fallback */ }
         }
 
         if (persist)
         {
-            _profileStorage.Settings.Theme = theme;
-            _profileStorage.Settings.Accent = accent;
-            _profileStorage.SaveSettings();
+            _ipc.Settings.Theme = theme;
+            _ipc.Settings.Accent = accent;
+            _ipc.PushAppSettings();
         }
 
         AppearanceChanged?.Invoke(theme, accent);

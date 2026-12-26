@@ -9,7 +9,7 @@ namespace DualSenseFlow.ViewModels;
 
 public sealed partial class LightingViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private bool _isLoading;
 
     public IReadOnlyList<LedMode> AvailableLedModes { get; } = Enum.GetValues<LedMode>();
@@ -31,7 +31,6 @@ public sealed partial class LightingViewModel : ObservableObject
     [ObservableProperty] private string _liveHexColor = "#0078FF";
     [ObservableProperty] private bool _isRgbPaused;
 
-    // 5 White Player LEDs
     [ObservableProperty] private PlayerLedPreset _selectedPlayerLedPreset = PlayerLedPreset.Player1;
     [ObservableProperty] private bool _playerLed1;
     [ObservableProperty] private bool _playerLed2;
@@ -41,7 +40,6 @@ public sealed partial class LightingViewModel : ObservableObject
     [ObservableProperty] private LedBrightnessLevel _selectedPlayerLedBrightness = LedBrightnessLevel.High;
     [ObservableProperty] private bool _playerLedsInstant = true;
 
-    // Mute Button LED
     [ObservableProperty] private MuteLedMode _selectedMuteLedMode = MuteLedMode.Off;
 
     public bool ShowSpeedControl => SelectedLedMode is LedMode.RainbowCycle or LedMode.Breathing;
@@ -49,9 +47,9 @@ public sealed partial class LightingViewModel : ObservableObject
     public bool ShowStaticColorPicker => SelectedLedMode is LedMode.Static or LedMode.Breathing;
     public bool ShowCustomPlayerLedToggles => SelectedPlayerLedPreset == PlayerLedPreset.Custom;
 
-    public LightingViewModel(ControllerCoordinatorService coordinator)
+    public LightingViewModel(IpcClientService ipc)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         LoadFromActiveProfile();
     }
 
@@ -60,7 +58,7 @@ public sealed partial class LightingViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            var l = _coordinator.ActiveProfile.Lighting;
+            var l = _ipc.ActiveProfile.Lighting;
             SelectedLedMode = l.Mode;
             CycleSpeed = l.CycleSpeed;
             Brightness = l.Brightness;
@@ -76,7 +74,6 @@ public sealed partial class LightingViewModel : ObservableObject
             PlayerLedsInstant = l.PlayerLedsInstant;
             SelectedMuteLedMode = l.MuteLedMode;
 
-            IsRgbPaused = _coordinator.RgbAnimation.IsPaused;
             RefreshLivePreview();
             NotifyVisibilityHelpers();
         }
@@ -88,10 +85,10 @@ public sealed partial class LightingViewModel : ObservableObject
 
     public void RefreshLivePreview()
     {
-        var c = _coordinator.RgbAnimation.CurrentColor;
+        var c = _ipc.Telemetry.LiveLightbarColor;
         LivePreviewColor = c;
         LiveHexColor = c.ToHex();
-        IsRgbPaused = _coordinator.RgbAnimation.IsPaused;
+        IsRgbPaused = _ipc.Telemetry.IsRgbPaused;
     }
 
     private void NotifyVisibilityHelpers()
@@ -102,10 +99,10 @@ public sealed partial class LightingViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowCustomPlayerLedToggles));
     }
 
-    private void PushLightingToHardware()
+    private void PushLightingToDaemon()
     {
         if (_isLoading) return;
-        var l = _coordinator.ActiveProfile.Lighting;
+        var l = _ipc.ActiveProfile.Lighting;
         l.Mode = SelectedLedMode;
         l.CycleSpeed = CycleSpeed;
         l.Brightness = Brightness;
@@ -119,40 +116,36 @@ public sealed partial class LightingViewModel : ObservableObject
         l.PlayerLedsInstant = PlayerLedsInstant;
         l.MuteLedMode = SelectedMuteLedMode;
 
-        _coordinator.ApplyLightingChanges(persist: true);
+        _ipc.PushActiveProfile();
         RefreshLivePreview();
     }
 
     partial void OnSelectedLedModeChanged(LedMode value)
     {
         NotifyVisibilityHelpers();
-        if (!_isLoading && value is LedMode.RainbowCycle or LedMode.Breathing)
-        {
-            _coordinator.RgbAnimation.IsPaused = false;
-        }
-        PushLightingToHardware();
+        PushLightingToDaemon();
     }
 
-    partial void OnCycleSpeedChanged(double value) => PushLightingToHardware();
-    partial void OnBrightnessChanged(double value) => PushLightingToHardware();
-    partial void OnSaturationChanged(double value) => PushLightingToHardware();
+    partial void OnCycleSpeedChanged(double value) => PushLightingToDaemon();
+    partial void OnBrightnessChanged(double value) => PushLightingToDaemon();
+    partial void OnSaturationChanged(double value) => PushLightingToDaemon();
 
     partial void OnStaticRedChanged(byte value)
     {
         if (!_isLoading) StaticHexColor = new RgbColor(StaticRed, StaticGreen, StaticBlue).ToHex();
-        PushLightingToHardware();
+        PushLightingToDaemon();
     }
 
     partial void OnStaticGreenChanged(byte value)
     {
         if (!_isLoading) StaticHexColor = new RgbColor(StaticRed, StaticGreen, StaticBlue).ToHex();
-        PushLightingToHardware();
+        PushLightingToDaemon();
     }
 
     partial void OnStaticBlueChanged(byte value)
     {
         if (!_isLoading) StaticHexColor = new RgbColor(StaticRed, StaticGreen, StaticBlue).ToHex();
-        PushLightingToHardware();
+        PushLightingToDaemon();
     }
 
     partial void OnSelectedPlayerLedPresetChanged(PlayerLedPreset value)
@@ -161,11 +154,11 @@ public sealed partial class LightingViewModel : ObservableObject
         if (!_isLoading && value != PlayerLedPreset.Custom)
         {
             _isLoading = true;
-            _coordinator.ActiveProfile.Lighting.PlayerLedPreset = value;
-            ApplyMaskToLedBooleans(_coordinator.ActiveProfile.Lighting.ResolvePlayerLedMask());
+            _ipc.ActiveProfile.Lighting.PlayerLedPreset = value;
+            ApplyMaskToLedBooleans(_ipc.ActiveProfile.Lighting.ResolvePlayerLedMask());
             _isLoading = false;
         }
-        PushLightingToHardware();
+        PushLightingToDaemon();
     }
 
     partial void OnPlayerLed1Changed(bool value) => OnCustomPlayerLedBitToggled();
@@ -184,12 +177,12 @@ public sealed partial class LightingViewModel : ObservableObject
             _isLoading = false;
             NotifyVisibilityHelpers();
         }
-        PushLightingToHardware();
+        PushLightingToDaemon();
     }
 
-    partial void OnSelectedPlayerLedBrightnessChanged(LedBrightnessLevel value) => PushLightingToHardware();
-    partial void OnPlayerLedsInstantChanged(bool value) => PushLightingToHardware();
-    partial void OnSelectedMuteLedModeChanged(MuteLedMode value) => PushLightingToHardware();
+    partial void OnSelectedPlayerLedBrightnessChanged(LedBrightnessLevel value) => PushLightingToDaemon();
+    partial void OnPlayerLedsInstantChanged(bool value) => PushLightingToDaemon();
+    partial void OnSelectedMuteLedModeChanged(MuteLedMode value) => PushLightingToDaemon();
 
     private void ApplyMaskToLedBooleans(byte mask)
     {
@@ -214,7 +207,7 @@ public sealed partial class LightingViewModel : ObservableObject
     [RelayCommand]
     private void TogglePauseRgb()
     {
-        IsRgbPaused = _coordinator.ToggleRgbPause();
+        IsRgbPaused = _ipc.ToggleRgbPause();
     }
 
     [RelayCommand]
@@ -239,14 +232,15 @@ public sealed partial class LightingViewModel : ObservableObject
             }
             _isLoading = false;
             NotifyVisibilityHelpers();
-            PushLightingToHardware();
+            PushLightingToDaemon();
         }
     }
 
     [RelayCommand]
     private void ActivateRainbowCycle()
     {
-        _coordinator.RgbAnimation.IsPaused = false;
+        if (IsRgbPaused)
+            IsRgbPaused = _ipc.ToggleRgbPause();
         SelectedLedMode = LedMode.RainbowCycle;
     }
 }

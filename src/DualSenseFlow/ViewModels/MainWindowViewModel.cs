@@ -22,7 +22,7 @@ public enum NavSection
 
 public sealed partial class MainWindowViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private readonly DispatcherTimer _uiTimer;
 
     public DashboardViewModel Dashboard { get; }
@@ -36,7 +36,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private NavSection _selectedSection = NavSection.Dashboard;
     [ObservableProperty] private object _currentPageViewModel;
 
-    // Sidebar persistent status card properties
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private string _sidebarControllerTitle = "No Controller";
     [ObservableProperty] private string _sidebarConnectionText = "Disconnected";
@@ -46,7 +45,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private RgbColor _sidebarRgbColor = RgbColor.PlayStationBlue;
 
     public MainWindowViewModel(
-        ControllerCoordinatorService coordinator,
+        IpcClientService ipc,
         DashboardViewModel dashboard,
         LightingViewModel lighting,
         TriggersViewModel triggers,
@@ -55,7 +54,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ProfilesViewModel profiles,
         SettingsViewModel settings)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         Dashboard = dashboard;
         Lighting = lighting;
         Triggers = triggers;
@@ -65,17 +64,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Settings = settings;
 
         _currentPageViewModel = Dashboard;
+        _ipc.FullSnapshotUpdated += () => DispatchSafe(ReloadAllViewModelsFromProfile);
 
-        _coordinator.ActiveProfileApplied += _ => DispatchSafe(ReloadAllViewModelsFromProfile);
-        _coordinator.ConnectionStateChanged += _ => DispatchSafe(RefreshVisibleTelemetry);
-        _coordinator.ProfileStorage.ProfilesChanged += () => DispatchSafe(Profiles.RefreshList);
-
-        // Lightweight 30 FPS UI refresh timer — ONLY runs when MainWindow is visible!
+        // 30 FPS IPC telemetry polling while disposable --ui window is open
         _uiTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(33)
         };
-        _uiTimer.Tick += (_, _) => RefreshVisibleTelemetry();
+        _uiTimer.Tick += (_, _) => PollTelemetryAndRefresh();
     }
 
     public void SetUiActive(bool isVisible)
@@ -83,7 +79,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (isVisible)
         {
             ReloadAllViewModelsFromProfile();
-            RefreshVisibleTelemetry();
+            PollTelemetryAndRefresh();
             if (!_uiTimer.IsEnabled)
                 _uiTimer.Start();
         }
@@ -109,7 +105,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             NavSection.Settings => Settings,
             _ => Dashboard
         };
-        RefreshVisibleTelemetry();
+        PollTelemetryAndRefresh();
     }
 
     private void ReloadAllViewModelsFromProfile()
@@ -120,13 +116,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
         TouchpadGyro.LoadFromActiveProfile();
         Emulation.LoadFromActiveProfile();
         Profiles.RefreshList();
-        SidebarProfileName = _coordinator.ActiveProfile.Name;
+        Settings.LoadFromSettings();
+        SidebarProfileName = _ipc.ActiveProfile.Name;
     }
 
-    private void RefreshVisibleTelemetry()
+    private void PollTelemetryAndRefresh()
     {
-        var conn = _coordinator.HidService.ConnectionInfo;
-        var input = _coordinator.HidService.LatestInput;
+        // If the daemon exited (e.g. during self-update restart or Tray -> Exit), exit --ui cleanly too
+        if (!_ipc.RefreshTelemetry() && !_ipc.IsConnectedToDaemon)
+        {
+            if (System.Windows.Application.Current is App app)
+                app.TerminateUiProcess();
+            return;
+        }
+
+        var t = _ipc.Telemetry;
+        var conn = t.Connection;
+        var input = t.Input;
 
         IsConnected = conn.IsConnected;
         SidebarControllerTitle = conn.IsConnected ? conn.ControllerName : "No Controller";
@@ -142,10 +148,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 ? $"{input.BatteryPercent}% ⚡"
                 : $"{input.BatteryPercent}%"
             : "—";
-        SidebarProfileName = _coordinator.ActiveProfile.Name;
-        SidebarRgbColor = _coordinator.RgbAnimation.CurrentColor;
+        SidebarProfileName = _ipc.ActiveProfile.Name;
+        SidebarRgbColor = t.LiveLightbarColor;
 
-        // Only refresh the active page's telemetry to keep CPU & GC overhead minimal
         switch (SelectedSection)
         {
             case NavSection.Dashboard:
@@ -159,6 +164,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 break;
             case NavSection.Emulation:
                 Emulation.RefreshDriverStatus();
+                break;
+            case NavSection.Settings:
+                Settings.RefreshUpdateStatus();
                 break;
         }
     }

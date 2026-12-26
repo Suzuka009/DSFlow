@@ -16,6 +16,7 @@
             <!-- Value Converters -->
             <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
             <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
+            <conv:InvertBoolConverter x:Key="InvBool" />
             <conv:RgbToBrushConverter x:Key="RgbToBrush" />
             <conv:RgbToColorConverter x:Key="RgbToColor" />
             <conv:EnumEqualsConverter x:Key="EnumEquals" />

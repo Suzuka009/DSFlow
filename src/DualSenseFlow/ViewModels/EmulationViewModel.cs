@@ -7,10 +7,6 @@ using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
 
-/// <summary>
-/// Reactive card model for each Emulation target mode (Off / Xbox 360 / DualShock 4).
-/// Sharing one DataTemplate guarantees ONLY the active mode card displays highlighted state.
-/// </summary>
 public sealed partial class EmulationModeCardItem : ObservableObject
 {
     public VirtualControllerMode Mode { get; }
@@ -42,7 +38,7 @@ public sealed partial class EmulationModeCardItem : ObservableObject
 
 public sealed partial class EmulationViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private bool _isLoading;
 
     public ObservableCollection<EmulationModeCardItem> ModeCards { get; }
@@ -53,9 +49,9 @@ public sealed partial class EmulationViewModel : ObservableObject
     [ObservableProperty] private string _activeTargetText = "Off";
     [ObservableProperty] private bool _forwardEmulatedRumble = true;
 
-    public EmulationViewModel(ControllerCoordinatorService coordinator)
+    public EmulationViewModel(IpcClientService ipc)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         ModeCards =
         [
             new(VirtualControllerMode.Off,
@@ -75,19 +71,7 @@ public sealed partial class EmulationViewModel : ObservableObject
                 "Select DualShock 4")
         ];
 
-        _coordinator.ViGEm.StatusChanged += OnViGEmStatusChanged;
         LoadFromActiveProfile();
-        RefreshDriverStatus();
-    }
-
-    private void OnViGEmStatusChanged()
-    {
-        var dispatcher = System.Windows.Application.Current?.Dispatcher;
-        if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.CheckAccess())
-        {
-            dispatcher.BeginInvoke(RefreshDriverStatus);
-            return;
-        }
         RefreshDriverStatus();
     }
 
@@ -96,8 +80,8 @@ public sealed partial class EmulationViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            SelectedMode = _coordinator.ActiveProfile.EmulationMode;
-            ForwardEmulatedRumble = _coordinator.ActiveProfile.Haptics.ForwardEmulatedRumble;
+            SelectedMode = _ipc.ActiveProfile.EmulationMode;
+            ForwardEmulatedRumble = _ipc.ActiveProfile.Haptics.ForwardEmulatedRumble;
             SyncCardSelectionStates(SelectedMode);
             RefreshDriverStatus();
         }
@@ -122,17 +106,18 @@ public sealed partial class EmulationViewModel : ObservableObject
 
     public void RefreshDriverStatus()
     {
-        IsViGEmInstalled = _coordinator.ViGEm.IsDriverInstalled;
-        DriverStatusMessage = _coordinator.ViGEm.DriverStatusMessage;
+        var t = _ipc.Telemetry;
+        IsViGEmInstalled = t.ViGEmDriverInstalled;
+        DriverStatusMessage = t.ViGEmDriverMessage;
 
-        var profileMode = _coordinator.ActiveProfile.EmulationMode;
+        var profileMode = _ipc.ActiveProfile.EmulationMode;
         if (SelectedMode != profileMode)
         {
             SelectedMode = profileMode;
         }
         SyncCardSelectionStates(SelectedMode);
 
-        ActiveTargetText = _coordinator.ViGEm.ActiveMode switch
+        ActiveTargetText = t.ViGEmActiveMode switch
         {
             VirtualControllerMode.Xbox360 => "Virtual Xbox 360 Controller Active",
             VirtualControllerMode.DualShock4 => "Virtual DualShock 4 Controller Active",
@@ -149,21 +134,22 @@ public sealed partial class EmulationViewModel : ObservableObject
     {
         SelectedMode = mode;
         SyncCardSelectionStates(mode);
-        _coordinator.SetEmulationMode(mode, persist: true);
+        _ipc.ActiveProfile.EmulationMode = mode;
+        _ipc.PushActiveProfile();
         RefreshDriverStatus();
     }
 
     partial void OnForwardEmulatedRumbleChanged(bool value)
     {
         if (_isLoading) return;
-        _coordinator.ActiveProfile.Haptics.ForwardEmulatedRumble = value;
-        _coordinator.SaveActiveProfile();
+        _ipc.ActiveProfile.Haptics.ForwardEmulatedRumble = value;
+        _ipc.PushActiveProfile();
     }
 
     [RelayCommand]
     private void RetryDriverDetection()
     {
-        _coordinator.ViGEm.RetryDriverDetection();
+        _ipc.RetryViGEmDetection();
         RefreshDriverStatus();
     }
 

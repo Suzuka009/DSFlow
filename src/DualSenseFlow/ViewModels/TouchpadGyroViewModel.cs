@@ -7,13 +7,13 @@ namespace DualSenseFlow.ViewModels;
 
 public sealed partial class TouchpadGyroViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private bool _isLoading;
+    private bool _wasCalibrating;
 
     public IReadOnlyList<GyroOutputMode> AvailableGyroModes { get; } = Enum.GetValues<GyroOutputMode>();
     public IReadOnlyList<GyroActivationMode> AvailableGyroActivations { get; } = Enum.GetValues<GyroActivationMode>();
 
-    // Touchpad Mouse settings
     [ObservableProperty] private bool _enableTouchpadMouse;
     [ObservableProperty] private double _touchpadSensitivity = 1.0;
     [ObservableProperty] private bool _tapToClick = true;
@@ -23,7 +23,6 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     [ObservableProperty] private double _scrollSensitivity = 1.0;
     [ObservableProperty] private bool _invertScroll;
 
-    // Gyro settings
     [ObservableProperty] private GyroOutputMode _gyroOutputMode = GyroOutputMode.Off;
     [ObservableProperty] private GyroActivationMode _gyroActivationMode = GyroActivationMode.HoldL2;
     [ObservableProperty] private double _gyroSensitivityX = 1.0;
@@ -33,7 +32,6 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     [ObservableProperty] private bool _invertGyroY;
     [ObservableProperty] private int _l2ActivationThreshold = 40;
 
-    // Live IMU telemetry
     [ObservableProperty] private string _gyroPitchText = "0.0 °/s";
     [ObservableProperty] private string _gyroYawText = "0.0 °/s";
     [ObservableProperty] private string _gyroRollText = "0.0 °/s";
@@ -43,13 +41,9 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     [ObservableProperty] private bool _isGyroActiveNow;
     [ObservableProperty] private string _calibrationStatusText = "Factory Calibration Loaded";
 
-    public TouchpadGyroViewModel(ControllerCoordinatorService coordinator)
+    public TouchpadGyroViewModel(IpcClientService ipc)
     {
-        _coordinator = coordinator;
-        _coordinator.HidService.GyroCalibrationCompleted += () =>
-        {
-            CalibrationStatusText = "Zero-Bias Calibration Complete";
-        };
+        _ipc = ipc;
         LoadFromActiveProfile();
     }
 
@@ -58,7 +52,7 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            var t = _coordinator.ActiveProfile.Touchpad;
+            var t = _ipc.ActiveProfile.Touchpad;
             EnableTouchpadMouse = t.EnableTouchpadMouse;
             TouchpadSensitivity = t.Sensitivity;
             TapToClick = t.TapToClick;
@@ -68,7 +62,7 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
             ScrollSensitivity = t.ScrollSensitivity;
             InvertScroll = t.InvertScroll;
 
-            var g = _coordinator.ActiveProfile.Gyro;
+            var g = _ipc.ActiveProfile.Gyro;
             GyroOutputMode = g.OutputMode;
             GyroActivationMode = g.ActivationMode;
             GyroSensitivityX = g.SensitivityX;
@@ -86,25 +80,32 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
 
     public void RefreshTelemetry()
     {
-        var input = _coordinator.HidService.LatestInput;
+        var t = _ipc.Telemetry;
+        var input = t.Input;
         GyroPitchText = $"{input.GyroPitchDps:+0.0;-0.0;0.0} °/s";
         GyroYawText = $"{input.GyroYawDps:+0.0;-0.0;0.0} °/s";
         GyroRollText = $"{input.GyroRollDps:+0.0;-0.0;0.0} °/s";
         AccelXText = $"{input.AccelXG:+0.00;-0.00;0.00} g";
         AccelYText = $"{input.AccelYG:+0.00;-0.00;0.00} g";
         AccelZText = $"{input.AccelZG:+0.00;-0.00;0.00} g";
-        IsGyroActiveNow = _coordinator.TouchpadGyro.IsGyroAimActive;
+        IsGyroActiveNow = t.IsGyroAimActive;
 
-        if (_coordinator.HidService.IsCalibratingGyro)
+        if (t.IsCalibratingGyro)
         {
+            _wasCalibrating = true;
             CalibrationStatusText = "Hold controller completely still — sampling...";
+        }
+        else if (_wasCalibrating)
+        {
+            _wasCalibrating = false;
+            CalibrationStatusText = "Zero-Bias Calibration Complete";
         }
     }
 
     private void SaveTouchpad()
     {
         if (_isLoading) return;
-        var t = _coordinator.ActiveProfile.Touchpad;
+        var t = _ipc.ActiveProfile.Touchpad;
         t.EnableTouchpadMouse = EnableTouchpadMouse;
         t.Sensitivity = TouchpadSensitivity;
         t.TapToClick = TapToClick;
@@ -113,13 +114,13 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
         t.TwoFingerScroll = TwoFingerScroll;
         t.ScrollSensitivity = ScrollSensitivity;
         t.InvertScroll = InvertScroll;
-        _coordinator.SaveActiveProfile();
+        _ipc.PushActiveProfile();
     }
 
     private void SaveGyro()
     {
         if (_isLoading) return;
-        var g = _coordinator.ActiveProfile.Gyro;
+        var g = _ipc.ActiveProfile.Gyro;
         g.OutputMode = GyroOutputMode;
         g.ActivationMode = GyroActivationMode;
         g.SensitivityX = GyroSensitivityX;
@@ -128,7 +129,7 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
         g.InvertX = InvertGyroX;
         g.InvertY = InvertGyroY;
         g.L2ActivationThreshold = L2ActivationThreshold;
-        _coordinator.SaveActiveProfile();
+        _ipc.PushActiveProfile();
     }
 
     partial void OnEnableTouchpadMouseChanged(bool value) => SaveTouchpad();
@@ -152,12 +153,12 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     [RelayCommand]
     private void RecalibrateGyroZero()
     {
-        if (!_coordinator.HidService.IsConnected)
+        if (!_ipc.Telemetry.Connection.IsConnected)
         {
             CalibrationStatusText = "Connect controller first to calibrate.";
             return;
         }
         CalibrationStatusText = "Hold controller completely still — sampling...";
-        _coordinator.HidService.BeginGyroZeroCalibration(120);
+        _ipc.BeginGyroCalibration();
     }
 }

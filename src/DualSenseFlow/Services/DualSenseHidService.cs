@@ -32,6 +32,7 @@ public sealed class DualSenseHidService : IDisposable
     private readonly object _streamLock = new();
     private readonly object _outputLock = new();
     private readonly DualSenseOutputState _cachedOutput = new();
+    private readonly byte[] _outputBuffer = new byte[DualSenseConstants.OutputReportSizeBt];
 
     private HidDevice? _activeDevice;
     private HidStream? _activeStream;
@@ -626,14 +627,16 @@ public sealed class DualSenseHidService : IDisposable
         try
         {
             _cachedOutput.HostTimestamp = unchecked((uint)Environment.TickCount64);
-            byte[] packet = DualSenseReportBuilder.BuildOutputReport(
+            byte[] buf = usbLen > _outputBuffer.Length ? new byte[usbLen] : _outputBuffer;
+            int length = DualSenseReportBuilder.WriteOutputReport(
+                buf,
                 connType,
                 _cachedOutput,
                 dirtyFlags,
                 ref _btSeq,
                 usbLen);
 
-            stream.Write(packet, 0, packet.Length);
+            stream.Write(buf, 0, length);
             Interlocked.Increment(ref _packetsSent);
             return true;
         }

@@ -33,4 +33,5 @@ public sealed class AppSettings
     public bool EnableLowBatteryNotifications { get; set; } = true;
     public int LowBatteryThresholdPercent { get; set; } = 20;
     public bool ShowTrayBalloonOnConnect { get; set; } = false;
+    public bool AutoCheckUpdatesOnStartup { get; set; } = true;
 }

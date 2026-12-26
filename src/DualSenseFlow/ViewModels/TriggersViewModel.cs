@@ -130,7 +130,7 @@ public sealed partial class TriggerEditorViewModel : ObservableObject
 
 public sealed partial class TriggersViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private bool _isLoading;
 
     public TriggerEditorViewModel LeftTrigger { get; }
@@ -139,7 +139,6 @@ public sealed partial class TriggersViewModel : ObservableObject
 
     [ObservableProperty] private bool _linkTriggers;
 
-    // Haptics & Rumble controls
     [ObservableProperty] private double _masterIntensityPercent = 100;
     [ObservableProperty] private int _rumbleAttenuation;
     [ObservableProperty] private int _triggerAttenuation;
@@ -149,9 +148,9 @@ public sealed partial class TriggersViewModel : ObservableObject
     [ObservableProperty] private int _testLeftMotor;
     [ObservableProperty] private int _testRightMotor;
 
-    public TriggersViewModel(ControllerCoordinatorService coordinator)
+    public TriggersViewModel(IpcClientService ipc)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         LeftTrigger = new TriggerEditorViewModel("Left Trigger (L2)", OnLeftTriggerEdited);
         RightTrigger = new TriggerEditorViewModel("Right Trigger (R2)", OnRightTriggerEdited);
         LoadFromActiveProfile();
@@ -162,7 +161,7 @@ public sealed partial class TriggersViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            var p = _coordinator.ActiveProfile;
+            var p = _ipc.ActiveProfile;
             LeftTrigger.LoadFrom(p.LeftTrigger);
             RightTrigger.LoadFrom(p.RightTrigger);
 
@@ -181,33 +180,25 @@ public sealed partial class TriggersViewModel : ObservableObject
     private void OnLeftTriggerEdited()
     {
         if (_isLoading) return;
-        LeftTrigger.WriteTo(_coordinator.ActiveProfile.LeftTrigger);
+        LeftTrigger.WriteTo(_ipc.ActiveProfile.LeftTrigger);
         if (LinkTriggers)
         {
-            RightTrigger.LoadFrom(_coordinator.ActiveProfile.LeftTrigger);
-            RightTrigger.WriteTo(_coordinator.ActiveProfile.RightTrigger);
-            _coordinator.ApplyBothTriggers(persist: true);
+            RightTrigger.LoadFrom(_ipc.ActiveProfile.LeftTrigger);
+            RightTrigger.WriteTo(_ipc.ActiveProfile.RightTrigger);
         }
-        else
-        {
-            _coordinator.ApplyLeftTrigger(persist: true);
-        }
+        _ipc.PushActiveProfile();
     }
 
     private void OnRightTriggerEdited()
     {
         if (_isLoading) return;
-        RightTrigger.WriteTo(_coordinator.ActiveProfile.RightTrigger);
+        RightTrigger.WriteTo(_ipc.ActiveProfile.RightTrigger);
         if (LinkTriggers)
         {
-            LeftTrigger.LoadFrom(_coordinator.ActiveProfile.RightTrigger);
-            LeftTrigger.WriteTo(_coordinator.ActiveProfile.LeftTrigger);
-            _coordinator.ApplyBothTriggers(persist: true);
+            LeftTrigger.LoadFrom(_ipc.ActiveProfile.RightTrigger);
+            LeftTrigger.WriteTo(_ipc.ActiveProfile.LeftTrigger);
         }
-        else
-        {
-            _coordinator.ApplyRightTrigger(persist: true);
-        }
+        _ipc.PushActiveProfile();
     }
 
     [RelayCommand]
@@ -232,9 +223,9 @@ public sealed partial class TriggersViewModel : ObservableObject
         if (preset is null) return;
         LeftTrigger.LoadFrom(preset.Config);
         RightTrigger.LoadFrom(preset.Config);
-        LeftTrigger.WriteTo(_coordinator.ActiveProfile.LeftTrigger);
-        RightTrigger.WriteTo(_coordinator.ActiveProfile.RightTrigger);
-        _coordinator.ApplyBothTriggers(persist: true);
+        LeftTrigger.WriteTo(_ipc.ActiveProfile.LeftTrigger);
+        RightTrigger.WriteTo(_ipc.ActiveProfile.RightTrigger);
+        _ipc.PushActiveProfile();
     }
 
     [RelayCommand]
@@ -243,9 +234,9 @@ public sealed partial class TriggersViewModel : ObservableObject
         var off = new TriggerConfig { Mode = AdaptiveTriggerMode.Off };
         LeftTrigger.LoadFrom(off);
         RightTrigger.LoadFrom(off);
-        LeftTrigger.WriteTo(_coordinator.ActiveProfile.LeftTrigger);
-        RightTrigger.WriteTo(_coordinator.ActiveProfile.RightTrigger);
-        _coordinator.ApplyBothTriggers(persist: true);
+        LeftTrigger.WriteTo(_ipc.ActiveProfile.LeftTrigger);
+        RightTrigger.WriteTo(_ipc.ActiveProfile.RightTrigger);
+        _ipc.PushActiveProfile();
     }
 
     partial void OnMasterIntensityPercentChanged(double value) => SaveHaptics();
@@ -257,31 +248,31 @@ public sealed partial class TriggersViewModel : ObservableObject
     private void SaveHaptics()
     {
         if (_isLoading) return;
-        var h = _coordinator.ActiveProfile.Haptics;
+        var h = _ipc.ActiveProfile.Haptics;
         h.MasterIntensityPercent = Math.Clamp(MasterIntensityPercent, 0, 100);
         h.RumbleAttenuation = Math.Clamp(RumbleAttenuation, 0, 7);
         h.TriggerAttenuation = Math.Clamp(TriggerAttenuation, 0, 7);
         h.UseImprovedRumble = UseImprovedRumble;
         h.ForwardEmulatedRumble = ForwardEmulatedRumble;
-        _coordinator.ApplyHapticsSettings(persist: true);
+        _ipc.PushActiveProfile();
     }
 
     partial void OnTestLeftMotorChanged(int value)
     {
-        _coordinator.SetManualTestRumble((byte)Math.Clamp(value, 0, 255), (byte)Math.Clamp(TestRightMotor, 0, 255));
+        _ipc.SetManualTestRumble((byte)Math.Clamp(value, 0, 255), (byte)Math.Clamp(TestRightMotor, 0, 255));
     }
 
     partial void OnTestRightMotorChanged(int value)
     {
-        _coordinator.SetManualTestRumble((byte)Math.Clamp(TestLeftMotor, 0, 255), (byte)Math.Clamp(value, 0, 255));
+        _ipc.SetManualTestRumble((byte)Math.Clamp(TestLeftMotor, 0, 255), (byte)Math.Clamp(value, 0, 255));
     }
 
     [RelayCommand]
     private async Task PulseTestRumbleAsync()
     {
-        _coordinator.SetManualTestRumble(210, 180);
+        _ipc.SetManualTestRumble(210, 180);
         await Task.Delay(350);
-        _coordinator.SetManualTestRumble((byte)TestLeftMotor, (byte)TestRightMotor);
+        _ipc.SetManualTestRumble((byte)TestLeftMotor, (byte)TestRightMotor);
     }
 
     [RelayCommand]
@@ -289,6 +280,6 @@ public sealed partial class TriggersViewModel : ObservableObject
     {
         TestLeftMotor = 0;
         TestRightMotor = 0;
-        _coordinator.StopManualTestRumble();
+        _ipc.StopManualTestRumble();
     }
 }

@@ -286,11 +286,105 @@
             </StackPanel>
         </Border>
 
+        <!-- GitHub Auto-Updater Card -->
+        <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Updates" Style="{StaticResource CardHeaderStyle}" VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource CardElevatedBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="7,2"
+                                    Margin="10,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CurrentVersionText}"
+                                           FontFamily="{StaticResource MonoFontFamily}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Border>
+                            <Border Background="{DynamicResource AccentSubtleBrush}"
+                                    BorderBrush="{DynamicResource AccentBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="7,2"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}">
+                                <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}">
+                                    <Run Text="NEW " />
+                                    <Run Text="{Binding LatestVersionText, Mode=OneWay}" />
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding UpdateStatusMessage}"
+                                   Style="{StaticResource FieldLabelStyle}"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <Button HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Content="Check for Updates"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Command="{Binding CheckForUpdatesCommand}"
+                            IsEnabled="{Binding IsCheckingUpdates, Converter={StaticResource InvBool}}" />
+                </Grid>
+
+                <!-- Auto-check on startup toggle -->
+                <Grid Margin="0,4,0,12">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="Automatically check for updates on startup" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Checks GitHub Releases silently 15 seconds after startup with zero idle RAM overhead."
+                                   Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                     IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}" />
+                </Grid>
+
+                <!-- Available Update Release Notes + One-Click Install -->
+                <Border Style="{StaticResource InsetSurfaceStyle}"
+                        Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}"
+                        Margin="0,4,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ReleaseNotesSummary}"
+                                   Style="{StaticResource FieldLabelStyle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,12" />
+
+                        <StackPanel Visibility="{Binding IsDownloadingUpdate, Converter={StaticResource BoolToVis}}"
+                                    Margin="0,0,0,12">
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="Downloading DSFlow.exe..." Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{Binding DownloadProgressPercent, StringFormat='{}{0:0}%'}"
+                                           HorizontalAlignment="Right"
+                                           FontFamily="{StaticResource MonoFontFamily}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Grid>
+                            <ProgressBar Value="{Binding DownloadProgressPercent}"
+                                         Maximum="100"
+                                         Height="5"
+                                         Foreground="{DynamicResource AccentBrush}"
+                                         Background="{DynamicResource TrackBackgroundBrush}" />
+                        </StackPanel>
+
+                        <Button Content="Download &amp; Install Update"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Command="{Binding DownloadAndInstallUpdateCommand}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
         <!-- About Card -->
         <Border Style="{StaticResource SectionCardStyle}">
             <StackPanel>
                 <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                <TextBlock Text="DSFlow v1.2.0 (DualSenseFlow)  •  Native .NET 8 WPF  •  USB (0x02) &amp; Bluetooth (0x31 + CRC-32 0xA2) HID Engine"
+                <TextBlock Text="DSFlow v1.3.0 (DualSenseFlow)  •  Zero-WPF Background Daemon + Disposable WPF UI  •  USB (0x02) &amp; BT (0x31)"
                            Style="{StaticResource FieldLabelStyle}" />
                 <TextBlock Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
                     <Run Text="Profiles &amp; Config Path: " />

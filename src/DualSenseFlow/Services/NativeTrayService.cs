@@ -1,0 +1,543 @@
+using System.Runtime.InteropServices;
+using DualSenseFlow.Core.Hid;
+using DualSenseFlow.Core.Models;
+
+namespace DualSenseFlow.Services;
+
+/// <summary>
+/// Pure native Win32 System Tray implementation using Shell_NotifyIconW + a hidden
+/// message window and native Win32 popup menu (ZERO WPF, ZERO WinForms, ZERO GDI+).
+/// Keeps background daemon RAM floor ultra-low (~4-8 MB).
+/// </summary>
+public sealed class NativeTrayService : IDisposable
+{
+    private const uint WmUser = 0x0400;
+    private const uint WmTrayCallback = WmUser + 1;
+    private const uint WmDestroy = 0x0002;
+    private const uint WmClose = 0x0010;
+    private const uint WmLButtonDblClk = 0x0203;
+    private const uint WmRButtonUp = 0x0205;
+    private const uint WmContextMenu = 0x007B;
+
+    private const uint NimAdd = 0x00000000;
+    private const uint NimModify = 0x00000001;
+    private const uint NimDelete = 0x00000002;
+
+    private const uint NifMessage = 0x00000001;
+    private const uint NifIcon = 0x00000002;
+    private const uint NifTip = 0x00000004;
+    private const uint NifInfo = 0x00000010;
+
+    private const uint NiifInfo = 0x00000001;
+    private const uint NiifWarning = 0x00000002;
+
+    private const uint MfString = 0x00000000;
+    private const uint MfGrayed = 0x00000001;
+    private const uint MfChecked = 0x00000008;
+    private const uint MfPopup = 0x00000010;
+    private const uint MfSeparator = 0x00000800;
+
+    private const uint TpmRightButton = 0x0002;
+    private const uint TpmReturnCmd = 0x0100;
+    private const uint TpmBottomAlign = 0x0020;
+
+    private const uint CmdOpenUi = 1001;
+    private const uint CmdToggleRgb = 1002;
+    private const uint CmdCheckUpdates = 1003;
+    private const uint CmdExit = 1004;
+    private const uint CmdProfileBase = 2000;
+
+    private delegate nint WndProcDelegate(nint hWnd, uint msg, nint wParam, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WndClassEx
+    {
+        public uint CbSize;
+        public uint Style;
+        public nint LpfnWndProc;
+        public int CbClsExtra;
+        public int CbWndExtra;
+        public nint HInstance;
+        public nint HIcon;
+        public nint HCursor;
+        public nint HbrBackground;
+        public string? LpszMenuName;
+        public string LpszClassName;
+        public nint HIconSm;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NotifyIconData
+    {
+        public uint CbSize;
+        public nint HWnd;
+        public uint UId;
+        public uint UFlags;
+        public uint UCallbackMessage;
+        public nint HIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string SzTip;
+        public uint DwState;
+        public uint DwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string SzInfo;
+        public uint UTimeoutOrVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string SzInfoTitle;
+        public uint DwInfoFlags;
+        public Guid GuidItem;
+        public nint HBalloonIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointStruct
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Msg
+    {
+        public nint HWnd;
+        public uint Message;
+        public nint WParam;
+        public nint LParam;
+        public uint Time;
+        public PointStruct Pt;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint GetModuleHandleW(string? lpModuleName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern ushort RegisterClassExW(ref WndClassEx lpwcx);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint CreateWindowExW(
+        uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle,
+        int x, int y, int nWidth, int nHeight, nint hWndParent, nint hMenu, nint hInstance, nint lpParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern nint DefWindowProcW(nint hWnd, uint uMsg, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    private static extern int GetMessageW(out Msg lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [DllImport("user32.dll")]
+    private static extern bool TranslateMessage(ref Msg lpMsg);
+
+    [DllImport("user32.dll")]
+    private static extern nint DispatchMessageW(ref Msg lpMsg);
+
+    [DllImport("user32.dll")]
+    private static extern void PostQuitMessage(int nExitCode);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out PointStruct lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern nint CreatePopupMenu();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool AppendMenuW(nint hMenu, uint uFlags, nuint uIDNewItem, string? lpNewItem);
+
+    [DllImport("user32.dll")]
+    private static extern uint TrackPopupMenuEx(nint hMenu, uint uFlags, int x, int y, nint hWnd, nint lptpm);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyMenu(nint hMenu);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool Shell_NotifyIconW(uint dwMessage, ref NotifyIconData lpData);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconExW(string lpszFile, int nIconIndex, out nint phiconLarge, out nint phiconSmall, uint nIcons);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(nint hIcon);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string lpString);
+
+    private readonly ControllerCoordinatorService _coordinator;
+    private readonly GitHubUpdateService _updater;
+    private readonly Action _openUiAction;
+    private readonly Action _exitAction;
+    private readonly object _notifyLock = new();
+
+    private WndProcDelegate? _wndProcDelegate;
+    private nint _hWnd;
+    private nint _hIcon;
+    private uint _taskbarCreatedMsg;
+    private bool _iconAdded;
+    private volatile bool _disposed;
+
+    public NativeTrayService(
+        ControllerCoordinatorService coordinator,
+        GitHubUpdateService updater,
+        Action openUiAction,
+        Action exitAction)
+    {
+        _coordinator = coordinator;
+        _updater = updater;
+        _openUiAction = openUiAction;
+        _exitAction = exitAction;
+    }
+
+    /// <summary>
+    /// Runs the native Win32 message pump on the calling thread until RequestQuit() is called.
+    /// </summary>
+    public void RunMessageLoop()
+    {
+        nint hInstance = GetModuleHandleW(null);
+        string className = $"DSFlow_TrayWindow_{Environment.ProcessId}";
+
+        _taskbarCreatedMsg = RegisterWindowMessageW("TaskbarCreated");
+        _wndProcDelegate = WindowProc;
+
+        var wc = new WndClassEx
+        {
+            CbSize = (uint)Marshal.SizeOf<WndClassEx>(),
+            LpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProcDelegate),
+            HInstance = hInstance,
+            LpszClassName = className
+        };
+
+        RegisterClassExW(ref wc);
+
+        // Top-level invisible window (supports TaskbarCreated broadcasts + popup menus)
+        _hWnd = CreateWindowExW(0, className, "DSFlow", 0, 0, 0, 0, 0, nint.Zero, nint.Zero, hInstance, nint.Zero);
+        _hIcon = LoadEmbeddedExeIcon();
+
+        AddTrayIcon();
+
+        _coordinator.ConnectionStateChanged += OnStateChanged;
+        _coordinator.BatteryUpdated += OnBatteryUpdated;
+        _coordinator.LowBatteryAlertTriggered += OnLowBatteryAlert;
+        _coordinator.RgbAnimation.PausedStateChanged += OnRgbPausedChanged;
+        _updater.UpdateAvailableDetected += OnUpdateAvailableDetected;
+
+        UpdateTooltip();
+
+        while (GetMessageW(out Msg msg, nint.Zero, 0, 0) > 0)
+        {
+            TranslateMessage(ref msg);
+            DispatchMessageW(ref msg);
+        }
+
+        RemoveTrayIcon();
+    }
+
+    public void RequestQuit()
+    {
+        if (_hWnd != nint.Zero)
+        {
+            PostMessageW(_hWnd, WmClose, nint.Zero, nint.Zero);
+        }
+    }
+
+    public void ShowBalloon(string title, string message, bool isWarning = false)
+    {
+        if (_disposed || _hWnd == nint.Zero || !_iconAdded)
+            return;
+
+        lock (_notifyLock)
+        {
+            var data = CreateBaseIconData();
+            data.UFlags = NifInfo;
+            data.SzInfoTitle = Truncate(title, 63);
+            data.SzInfo = Truncate(message, 255);
+            data.DwInfoFlags = isWarning ? NiifWarning : NiifInfo;
+            Shell_NotifyIconW(NimModify, ref data);
+        }
+    }
+
+    private void OnStateChanged(ControllerConnectionInfo _) => UpdateTooltip();
+    private void OnBatteryUpdated(int _, BatteryChargingState __) => UpdateTooltip();
+    private void OnRgbPausedChanged(bool _) => UpdateTooltip();
+
+    private void OnLowBatteryAlert(int batteryPercent)
+    {
+        ShowBalloon(
+            "DSFlow — Low Battery",
+            $"Your controller battery is at {batteryPercent}%. Connect via USB-C to recharge.",
+            isWarning: true);
+    }
+
+    private void OnUpdateAvailableDetected(string latestVersion)
+    {
+        ShowBalloon(
+            $"DSFlow {latestVersion} Available",
+            "Open DSFlow → Settings & Tray → Updates to install in one click.",
+            isWarning: false);
+    }
+
+    private nint WindowProc(nint hWnd, uint msg, nint wParam, nint lParam)
+    {
+        if (msg == _taskbarCreatedMsg && _taskbarCreatedMsg != 0)
+        {
+            AddTrayIcon();
+            UpdateTooltip();
+            return nint.Zero;
+        }
+
+        if (msg == WmTrayCallback)
+        {
+            uint mouseMsg = (uint)(lParam.ToInt64() & 0xFFFF);
+            if (mouseMsg == WmLButtonDblClk)
+            {
+                _openUiAction();
+            }
+            else if (mouseMsg is WmRButtonUp or WmContextMenu)
+            {
+                ShowNativeContextMenu();
+            }
+            return nint.Zero;
+        }
+
+        if (msg == WmClose)
+        {
+            DestroyWindow(hWnd);
+            return nint.Zero;
+        }
+
+        if (msg == WmDestroy)
+        {
+            PostQuitMessage(0);
+            return nint.Zero;
+        }
+
+        return DefWindowProcW(hWnd, msg, wParam, lParam);
+    }
+
+    private void ShowNativeContextMenu()
+    {
+        nint hMenu = CreatePopupMenu();
+        nint hProfilesSub = CreatePopupMenu();
+        if (hMenu == nint.Zero)
+            return;
+
+        try
+        {
+            // Status header (disabled)
+            var conn = _coordinator.HidService.ConnectionInfo;
+            string statusLine;
+            if (conn.IsConnected)
+            {
+                string transport = conn.ConnectionType == ConnectionType.Bluetooth ? "BT" : "USB";
+                var input = _coordinator.HidService.LatestInput;
+                statusLine = $"{conn.ControllerName} ({transport}) • {input.BatteryPercent}%";
+            }
+            else
+            {
+                statusLine = "DSFlow • Waiting for DualSense";
+            }
+
+            AppendMenuW(hMenu, MfString | MfGrayed, 0, statusLine);
+            AppendMenuW(hMenu, MfSeparator, 0, null);
+
+            AppendMenuW(hMenu, MfString, CmdOpenUi, "Open DSFlow");
+
+            bool rgbPaused = _coordinator.RgbAnimation.IsPaused;
+            string rgbText = rgbPaused ? "Resume RGB Cycling" : "Pause RGB Cycling";
+            uint rgbFlags = MfString | (!rgbPaused && _coordinator.ActiveProfile.Lighting.Mode == LedMode.RainbowCycle ? MfChecked : 0u);
+            AppendMenuW(hMenu, rgbFlags, CmdToggleRgb, rgbText);
+
+            // Switch Profile submenu
+            var profiles = _coordinator.ProfileStorage.Profiles;
+            string activeId = _coordinator.ActiveProfile.Id;
+            for (int i = 0; i < profiles.Count && i < 64; i++)
+            {
+                uint pFlags = MfString | (profiles[i].Id == activeId ? MfChecked : 0u);
+                AppendMenuW(hProfilesSub, pFlags, (nuint)(CmdProfileBase + i), profiles[i].Name);
+            }
+            AppendMenuW(hMenu, MfPopup, (nuint)hProfilesSub, "Switch Profile");
+
+            var updateStatus = _updater.CurrentStatus;
+            string updateLabel = updateStatus.IsUpdateAvailable
+                ? $"Update Available ({updateStatus.LatestVersion}) — Open Settings"
+                : "Check for Updates";
+            AppendMenuW(hMenu, MfString, CmdCheckUpdates, updateLabel);
+
+            AppendMenuW(hMenu, MfSeparator, 0, null);
+            AppendMenuW(hMenu, MfString, CmdExit, "Exit");
+
+            GetCursorPos(out PointStruct pt);
+            SetForegroundWindow(_hWnd);
+
+            uint cmd = TrackPopupMenuEx(hMenu, TpmRightButton | TpmReturnCmd | TpmBottomAlign, pt.X, pt.Y, _hWnd, nint.Zero);
+            PostMessageW(_hWnd, 0, nint.Zero, nint.Zero);
+
+            if (cmd == CmdOpenUi)
+            {
+                _openUiAction();
+            }
+            else if (cmd == CmdToggleRgb)
+            {
+                _coordinator.ToggleRgbPause();
+            }
+            else if (cmd == CmdCheckUpdates)
+            {
+                if (_updater.CurrentStatus.IsUpdateAvailable)
+                {
+                    _openUiAction();
+                }
+                else
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        var result = await _updater.CheckForUpdatesAsync(notifyIfAvailable: false).ConfigureAwait(false);
+                        if (result.IsUpdateAvailable)
+                        {
+                            ShowBalloon($"DSFlow {result.LatestVersion} Available", "Open DSFlow → Settings & Tray to download and install.", false);
+                        }
+                        else
+                        {
+                            ShowBalloon("DSFlow Updates", result.StatusMessage, false);
+                        }
+                    });
+                }
+            }
+            else if (cmd == CmdExit)
+            {
+                _exitAction();
+            }
+            else if (cmd >= CmdProfileBase && cmd < CmdProfileBase + (uint)profiles.Count)
+            {
+                int idx = (int)(cmd - CmdProfileBase);
+                _coordinator.SwitchProfile(profiles[idx].Id);
+            }
+        }
+        finally
+        {
+            if (hProfilesSub != nint.Zero) DestroyMenu(hProfilesSub);
+            DestroyMenu(hMenu);
+        }
+    }
+
+    private void AddTrayIcon()
+    {
+        if (_hWnd == nint.Zero) return;
+        lock (_notifyLock)
+        {
+            var data = CreateBaseIconData();
+            data.UFlags = NifMessage | NifIcon | NifTip;
+            data.UCallbackMessage = WmTrayCallback;
+            data.HIcon = _hIcon;
+            data.SzTip = "DSFlow — Rainbow RGB Ready";
+            _iconAdded = Shell_NotifyIconW(NimAdd, ref data);
+        }
+    }
+
+    private void UpdateTooltip()
+    {
+        if (_disposed || _hWnd == nint.Zero || !_iconAdded)
+            return;
+
+        var conn = _coordinator.HidService.ConnectionInfo;
+        string tip;
+        if (conn.IsConnected)
+        {
+            string transport = conn.ConnectionType == ConnectionType.Bluetooth ? "BT" : "USB";
+            var input = _coordinator.HidService.LatestInput;
+            string rgb = _coordinator.RgbAnimation.IsPaused ? "RGB Paused" : "RGB Active";
+            tip = $"DSFlow • {conn.ControllerName} ({transport}) {input.BatteryPercent}% • {rgb}";
+        }
+        else
+        {
+            tip = "DSFlow • Waiting for DualSense";
+        }
+
+        lock (_notifyLock)
+        {
+            var data = CreateBaseIconData();
+            data.UFlags = NifTip;
+            data.SzTip = Truncate(tip, 127);
+            Shell_NotifyIconW(NimModify, ref data);
+        }
+    }
+
+    private void RemoveTrayIcon()
+    {
+        if (_hWnd == nint.Zero || !_iconAdded)
+            return;
+
+        lock (_notifyLock)
+        {
+            var data = CreateBaseIconData();
+            Shell_NotifyIconW(NimDelete, ref data);
+            _iconAdded = false;
+        }
+    }
+
+    private NotifyIconData CreateBaseIconData() => new()
+    {
+        CbSize = (uint)Marshal.SizeOf<NotifyIconData>(),
+        HWnd = _hWnd,
+        UId = 1,
+        SzTip = string.Empty,
+        SzInfo = string.Empty,
+        SzInfoTitle = string.Empty
+    };
+
+    private static nint LoadEmbeddedExeIcon()
+    {
+        try
+        {
+            string? exePath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(exePath))
+            {
+                uint count = ExtractIconExW(exePath, 0, out nint large, out nint small, 1);
+                if (count > 0)
+                {
+                    if (small != nint.Zero)
+                    {
+                        if (large != nint.Zero) DestroyIcon(large);
+                        return small;
+                    }
+                    if (large != nint.Zero)
+                        return large;
+                }
+            }
+        }
+        catch
+        {
+            // Fallback gracefully
+        }
+
+        return nint.Zero;
+    }
+
+    private static string Truncate(string s, int maxLen) =>
+        s.Length <= maxLen ? s : s[..maxLen];
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+
+        _coordinator.ConnectionStateChanged -= OnStateChanged;
+        _coordinator.BatteryUpdated -= OnBatteryUpdated;
+        _coordinator.LowBatteryAlertTriggered -= OnLowBatteryAlert;
+        _coordinator.RgbAnimation.PausedStateChanged -= OnRgbPausedChanged;
+        _updater.UpdateAvailableDetected -= OnUpdateAvailableDetected;
+
+        RemoveTrayIcon();
+        if (_hIcon != nint.Zero)
+        {
+            DestroyIcon(_hIcon);
+            _hIcon = nint.Zero;
+        }
+    }
+}

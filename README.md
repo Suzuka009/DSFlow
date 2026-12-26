@@ -2,15 +2,18 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.2.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.3.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
 
-## What's New in v1.2.0
+## What's New in v1.3.0
 
-- **Rebranded to DSFlow**: Standalone single-file executable (`DSFlow.exe`), refreshed title bar, System Tray, and About copy.
-- **Seamless AppData & Startup Migration**: Stores all settings and profiles strictly in `%LocalAppData%\DSFlow` (auto-migrating existing `%LocalAppData%\DualSenseFlow` data on first run) and replaces any legacy `DualSenseFlow` Windows Startup registry entry with `DSFlow`.
-- **Eye-Comfort Themes & Subtle Accents**: Instant, restart-free dynamic theme switching in **Settings & Tray → Appearance & Themes** across 4 curated palettes (**Stealth OLED** default, **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light**) plus 4 refined accents (**Monochrome Silver** default, **Ice Blue**, **Muted Emerald**, and **Warm Amber**).
-- **Minimalist Monochrome App Icon**: Metallic monochrome DualSense squircle icon embedded across `.exe`, window chrome, taskbar, and System Tray.
-- **Emulation (ViGEm) Card Selection**: Dynamic card highlighting across `Off`, `Xbox 360`, and `DualShock 4` modes.
+- **Ultra-Low-RAM Dual-Mode Architecture (~4–8 MB Background RAM)**:
+  - **Zero-WPF Background Daemon**: `DSFlow.exe` starts into a pure native Win32 daemon (`Shell_NotifyIconW` tray icon + Named Pipe IPC `DSFlow_IPC`) without ever loading WPF, DirectX, or WinForms into memory.
+  - **Disposable On-Demand WPF UI (`--ui`)**: Opening DSFlow spawns the minimalist WPF interface connected to the daemon; closing or minimizing to tray immediately exits the UI process so 100% of WPF/DirectX memory drops to **0 MB**.
+  - **Aggressive Background Memory Floor**: Pre-allocated zero-allocation HID/RGB loops, Workstation GC, and post-init compacting GC + `EmptyWorkingSet` trimming.
+- **Built-In Self-Replacing GitHub Auto-Updater**:
+  - Checks `Suzuka009/DSFlow` Releases asynchronously 15 seconds after startup using a transient `HttpClient` (0 bytes idle RAM).
+  - Manage updates in **Settings & Tray → Updates** with one-click download, PE header verification, atomic in-place replacement of `DSFlow.exe`, and automatic relaunch (zero sidecar files left behind).
+- **Eye-Comfort Themes & Subtle Accents**: Instant, restart-free dynamic theme switching across **Stealth OLED** (default), **Obsidian Slate**, **Brushed Graphite**, and **Porcelain Light** plus 4 refined accents.
 
 ## Core Features
 

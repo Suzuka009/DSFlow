@@ -10,7 +10,7 @@ namespace DualSenseFlow.ViewModels;
 
 public sealed partial class DashboardViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private bool _isLoading;
 
     [ObservableProperty] private bool _isConnected;
@@ -36,9 +36,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private bool _isRgbPaused;
     [ObservableProperty] private string _rgbStatusText = "Rainbow Cycle";
 
-    public DashboardViewModel(ControllerCoordinatorService coordinator)
+    public DashboardViewModel(IpcClientService ipc)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         LoadFromActiveProfile();
         RefreshTelemetry();
     }
@@ -48,12 +48,12 @@ public sealed partial class DashboardViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            var p = _coordinator.ActiveProfile;
+            var p = _ipc.ActiveProfile;
             ActiveProfileName = p.Name;
             LeftDeadzone = p.Sticks.LeftDeadzone;
             RightDeadzone = p.Sticks.RightDeadzone;
             PlayerLedMask = p.Lighting.ResolvePlayerLedMask();
-            IsRgbPaused = _coordinator.RgbAnimation.IsPaused;
+            IsRgbPaused = _ipc.Telemetry.IsRgbPaused;
             RgbStatusText = FormatRgbStatus(p.Lighting.Mode, IsRgbPaused);
             EmulationStatusText = FormatEmulationStatus();
         }
@@ -65,7 +65,8 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public void RefreshTelemetry()
     {
-        var conn = _coordinator.HidService.ConnectionInfo;
+        var t = _ipc.Telemetry;
+        var conn = t.Connection;
         IsConnected = conn.IsConnected;
         ControllerName = conn.IsConnected ? conn.ControllerName : "Waiting for DualSense...";
         ConnectionBadge = conn.ConnectionType switch
@@ -76,10 +77,10 @@ public sealed partial class DashboardViewModel : ObservableObject
         };
         MacAddress = string.IsNullOrEmpty(conn.MacAddress) ? "—" : conn.MacAddress;
 
-        var input = _coordinator.HidService.LatestInput;
+        var input = t.Input;
         LiveInput = input;
-        LiveLightbarColor = _coordinator.RgbAnimation.CurrentColor;
-        PlayerLedMask = _coordinator.ActiveProfile.Lighting.ResolvePlayerLedMask();
+        LiveLightbarColor = t.LiveLightbarColor;
+        PlayerLedMask = _ipc.ActiveProfile.Lighting.ResolvePlayerLedMask();
 
         BatteryPercent = conn.IsConnected ? input.BatteryPercent : 0;
         BatteryStatusText = conn.IsConnected
@@ -92,60 +93,61 @@ public sealed partial class DashboardViewModel : ObservableObject
             }
             : "—";
 
-        PollingRateHz = _coordinator.HidService.PollingRateHz;
-        PacketsReceived = _coordinator.HidService.PacketsReceived;
-        PacketsSent = _coordinator.HidService.PacketsSent;
+        PollingRateHz = t.PollingRateHz;
+        PacketsReceived = t.PacketsReceived;
+        PacketsSent = t.PacketsSent;
 
         var (lx, ly) = StickMath.ApplyRadialDeadzone(input.LeftStickX, input.LeftStickY, LeftDeadzone);
         var (rx, ry) = StickMath.ApplyRadialDeadzone(input.RightStickX, input.RightStickY, RightDeadzone);
         LeftStickCoords = $"X: {lx:+0.00;-0.00;0.00}   Y: {ly:+0.00;-0.00;0.00}";
         RightStickCoords = $"X: {rx:+0.00;-0.00;0.00}   Y: {ry:+0.00;-0.00;0.00}";
 
-        IsRgbPaused = _coordinator.RgbAnimation.IsPaused;
-        RgbStatusText = FormatRgbStatus(_coordinator.ActiveProfile.Lighting.Mode, IsRgbPaused);
-        ActiveProfileName = _coordinator.ActiveProfile.Name;
+        IsRgbPaused = t.IsRgbPaused;
+        RgbStatusText = FormatRgbStatus(_ipc.ActiveProfile.Lighting.Mode, IsRgbPaused);
+        ActiveProfileName = _ipc.ActiveProfile.Name;
         EmulationStatusText = FormatEmulationStatus();
     }
 
     partial void OnLeftDeadzoneChanged(double value)
     {
         if (_isLoading) return;
-        _coordinator.ActiveProfile.Sticks.LeftDeadzone = Math.Clamp(value, 0.0, 0.5);
-        _coordinator.SaveActiveProfile();
+        _ipc.ActiveProfile.Sticks.LeftDeadzone = Math.Clamp(value, 0.0, 0.5);
+        _ipc.PushActiveProfile();
     }
 
     partial void OnRightDeadzoneChanged(double value)
     {
         if (_isLoading) return;
-        _coordinator.ActiveProfile.Sticks.RightDeadzone = Math.Clamp(value, 0.0, 0.5);
-        _coordinator.SaveActiveProfile();
+        _ipc.ActiveProfile.Sticks.RightDeadzone = Math.Clamp(value, 0.0, 0.5);
+        _ipc.PushActiveProfile();
     }
 
     [RelayCommand]
     private void ToggleRgbPause()
     {
-        IsRgbPaused = _coordinator.ToggleRgbPause();
-        RgbStatusText = FormatRgbStatus(_coordinator.ActiveProfile.Lighting.Mode, IsRgbPaused);
+        IsRgbPaused = _ipc.ToggleRgbPause();
+        RgbStatusText = FormatRgbStatus(_ipc.ActiveProfile.Lighting.Mode, IsRgbPaused);
     }
 
     [RelayCommand]
     private void RescanController()
     {
-        _coordinator.HidService.TriggerReconnectScan();
+        _ipc.TriggerRescan();
     }
 
     private string FormatEmulationStatus()
     {
-        if (!_coordinator.ViGEm.IsDriverInstalled)
+        var t = _ipc.Telemetry;
+        if (!t.ViGEmDriverInstalled)
             return "ViGEmBus Missing";
 
-        return _coordinator.ViGEm.ActiveMode switch
+        return t.ViGEmActiveMode switch
         {
             VirtualControllerMode.Xbox360 => "Xbox 360 Active",
             VirtualControllerMode.DualShock4 => "DualShock 4 Active",
-            _ => _coordinator.ActiveProfile.EmulationMode == VirtualControllerMode.Off
+            _ => _ipc.ActiveProfile.EmulationMode == VirtualControllerMode.Off
                 ? "Disabled"
-                : $"{_coordinator.ActiveProfile.EmulationMode} (Standby)"
+                : $"{_ipc.ActiveProfile.EmulationMode} (Standby)"
         };
     }
 

@@ -11,25 +11,19 @@ namespace DualSenseFlow.Views;
 public partial class MainWindow : FluentWindow
 {
     private readonly MainWindowViewModel _viewModel;
-    private readonly ControllerCoordinatorService _coordinator;
-    private bool _allowClose;
+    private readonly IpcClientService _ipc;
 
-    public MainWindow(MainWindowViewModel viewModel, ControllerCoordinatorService coordinator)
+    public MainWindow(MainWindowViewModel viewModel, IpcClientService ipc)
     {
         _viewModel = viewModel;
-        _coordinator = coordinator;
+        _ipc = ipc;
         DataContext = viewModel;
 
         InitializeComponent();
 
-        IsVisibleChanged += (_, _) => _viewModel.SetUiActive(IsVisible && WindowState != WindowState.Minimized);
+        Loaded += (_, _) => _viewModel.SetUiActive(true);
         StateChanged += OnWindowStateChanged;
         Closing += OnWindowClosing;
-    }
-
-    public void AllowCloseForExit()
-    {
-        _allowClose = true;
     }
 
     private void OnTitleBarMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -48,6 +42,13 @@ public partial class MainWindow : FluentWindow
 
     private void OnMinimizeClick(object sender, RoutedEventArgs e)
     {
+        // Terminate disposable --ui process immediately so 100% of WPF/DirectX RAM drops to 0 MB
+        if (_ipc.Settings.MinimizeToTray)
+        {
+            DisposeUiImmediately();
+            return;
+        }
+
         WindowState = WindowState.Minimized;
     }
 
@@ -58,7 +59,7 @@ public partial class MainWindow : FluentWindow
 
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
-        Close();
+        DisposeUiImmediately();
     }
 
     private void ToggleMaximizeRestore()
@@ -74,11 +75,12 @@ public partial class MainWindow : FluentWindow
 
         if (WindowState == WindowState.Minimized)
         {
-            _viewModel.SetUiActive(false);
-            if (_coordinator.Settings.MinimizeToTray)
+            if (_ipc.Settings.MinimizeToTray)
             {
-                Hide();
+                DisposeUiImmediately();
+                return;
             }
+            _viewModel.SetUiActive(false);
         }
         else if (IsVisible)
         {
@@ -103,25 +105,19 @@ public partial class MainWindow : FluentWindow
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
-        if (_allowClose)
-        {
-            _viewModel.SetUiActive(false);
-            return;
-        }
+        DisposeUiImmediately();
+    }
 
-        if (_coordinator.Settings.CloseToTray)
-        {
-            e.Cancel = true;
-            _viewModel.SetUiActive(false);
-            Hide();
-            return;
-        }
-
+    private void DisposeUiImmediately()
+    {
         _viewModel.SetUiActive(false);
         if (System.Windows.Application.Current is App app)
         {
-            e.Cancel = true;
-            app.ExitApplication();
+            app.TerminateUiProcess();
+        }
+        else
+        {
+            Environment.Exit(0);
         }
     }
 }

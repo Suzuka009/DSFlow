@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DualSenseFlow.Core.Models;
 using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
@@ -19,7 +18,7 @@ public sealed class ProfileListItem
 
 public sealed partial class ProfilesViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
 
     public ObservableCollection<ProfileListItem> Profiles { get; } = [];
 
@@ -29,19 +28,19 @@ public sealed partial class ProfilesViewModel : ObservableObject
     [ObservableProperty] private string _editProfileDescription = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
-    public ProfilesViewModel(ControllerCoordinatorService coordinator)
+    public ProfilesViewModel(IpcClientService ipc)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         RefreshList();
     }
 
     public void RefreshList()
     {
-        string activeId = _coordinator.ActiveProfile.Id;
+        string activeId = _ipc.ActiveProfile.Id;
         string? previousSelectedId = SelectedItem?.Id;
 
         Profiles.Clear();
-        foreach (var p in _coordinator.ProfileStorage.Profiles)
+        foreach (var p in _ipc.Profiles)
         {
             string badges = $"RGB: {p.Lighting.Mode}  •  Emu: {p.EmulationMode}  •  L2: {p.LeftTrigger.Mode} / R2: {p.RightTrigger.Mode}";
             Profiles.Add(new ProfileListItem
@@ -62,10 +61,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
         SyncEditorFromSelected();
     }
 
-    partial void OnSelectedItemChanged(ProfileListItem? value)
-    {
-        SyncEditorFromSelected();
-    }
+    partial void OnSelectedItemChanged(ProfileListItem? value) => SyncEditorFromSelected();
 
     private void SyncEditorFromSelected()
     {
@@ -82,7 +78,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
         var target = item ?? SelectedItem;
         if (target is null) return;
 
-        _coordinator.SwitchProfile(target.Id);
+        _ipc.SwitchProfile(target.Id);
         StatusMessage = $"Switched to profile \"{target.Name}\".";
         RefreshList();
     }
@@ -94,10 +90,9 @@ public sealed partial class ProfilesViewModel : ObservableObject
             ? $"Custom Profile {Profiles.Count + 1}"
             : NewProfileName.Trim();
 
-        var created = _coordinator.ProfileStorage.CreateNewProfile(name);
+        _ipc.CreateProfile(name);
         NewProfileName = string.Empty;
-        _coordinator.SwitchProfile(created.Id);
-        StatusMessage = $"Created & activated \"{created.Name}\".";
+        StatusMessage = $"Created & activated \"{name}\".";
         RefreshList();
     }
 
@@ -105,12 +100,9 @@ public sealed partial class ProfilesViewModel : ObservableObject
     private void DuplicateSelected()
     {
         if (SelectedItem is null) return;
-        var source = _coordinator.ProfileStorage.Profiles.FirstOrDefault(p => p.Id == SelectedItem.Id);
-        if (source is null) return;
-
-        var copy = _coordinator.ProfileStorage.DuplicateProfile(source);
-        _coordinator.SwitchProfile(copy.Id);
-        StatusMessage = $"Duplicated \"{source.Name}\" as \"{copy.Name}\".";
+        string srcName = SelectedItem.Name;
+        _ipc.DuplicateProfile(SelectedItem.Id);
+        StatusMessage = $"Duplicated \"{srcName}\".";
         RefreshList();
     }
 
@@ -118,15 +110,8 @@ public sealed partial class ProfilesViewModel : ObservableObject
     private void SaveProfileMetadata()
     {
         if (SelectedItem is null) return;
-        var target = _coordinator.ProfileStorage.Profiles.FirstOrDefault(p => p.Id == SelectedItem.Id);
-        if (target is null) return;
-
-        if (!string.IsNullOrWhiteSpace(EditProfileName))
-            target.Name = EditProfileName.Trim();
-        target.Description = EditProfileDescription.Trim();
-
-        _coordinator.ProfileStorage.SaveProfile(target);
-        StatusMessage = $"Saved profile \"{target.Name}\".";
+        _ipc.SaveProfileMetadata(SelectedItem.Id, EditProfileName, EditProfileDescription);
+        StatusMessage = $"Saved profile \"{EditProfileName}\".";
         RefreshList();
     }
 
@@ -134,26 +119,22 @@ public sealed partial class ProfilesViewModel : ObservableObject
     private void DeleteSelected()
     {
         if (SelectedItem is null) return;
-        if (_coordinator.ProfileStorage.Profiles.Count <= 1)
+        if (_ipc.Profiles.Count <= 1)
         {
             StatusMessage = "At least one profile must remain.";
             return;
         }
 
         string name = SelectedItem.Name;
-        if (_coordinator.ProfileStorage.DeleteProfile(SelectedItem.Id))
-        {
-            _coordinator.ApplyActiveProfileToHardware();
-            StatusMessage = $"Deleted profile \"{name}\".";
-            RefreshList();
-        }
+        _ipc.DeleteProfile(SelectedItem.Id);
+        StatusMessage = $"Deleted profile \"{name}\".";
+        RefreshList();
     }
 
     [RelayCommand]
     private void ResetBuiltInProfiles()
     {
-        _coordinator.ProfileStorage.ResetBuiltInDefaults();
-        _coordinator.ApplyActiveProfileToHardware();
+        _ipc.ResetBuiltInProfiles();
         StatusMessage = "Restored built-in profiles and switched to Default (Rainbow Flow).";
         RefreshList();
     }
@@ -165,7 +146,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
         {
             Process.Start(new ProcessStartInfo
             {
-                FileName = _coordinator.ProfileStorage.StorageDirectory,
+                FileName = _ipc.StorageDirectory,
                 UseShellExecute = true
             });
         }

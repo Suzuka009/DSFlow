@@ -20,26 +20,50 @@ public static class DualSenseReportBuilder
         ref byte bluetoothSequenceNumber,
         int usbReportLength = DualSenseConstants.OutputReportMinSizeUsb)
     {
+        int size = connectionType == ConnectionType.Bluetooth
+            ? DualSenseConstants.OutputReportSizeBt
+            : Math.Max(DualSenseConstants.OutputReportMinSizeUsb, usbReportLength);
+
+        var packet = new byte[size];
+        WriteOutputReport(packet, connectionType, state, dirtyFlags, ref bluetoothSequenceNumber, usbReportLength);
+        return packet;
+    }
+
+    /// <summary>
+    /// Zero-allocation report writer that encodes directly into a caller-owned reusable buffer.
+    /// Returns the exact number of bytes to write to the HID stream.
+    /// </summary>
+    public static int WriteOutputReport(
+        Span<byte> destination,
+        ConnectionType connectionType,
+        DualSenseOutputState state,
+        OutputDirtyFlags dirtyFlags,
+        ref byte bluetoothSequenceNumber,
+        int usbReportLength = DualSenseConstants.OutputReportMinSizeUsb)
+    {
         if (connectionType == ConnectionType.Bluetooth)
         {
-            var packet = new byte[DualSenseConstants.OutputReportSizeBt];
+            const int size = DualSenseConstants.OutputReportSizeBt;
+            var packet = destination[..size];
+            packet.Clear();
             packet[0] = DualSenseConstants.OutputReportIdBt;
             packet[1] = (byte)((bluetoothSequenceNumber & 0x0F) << 4);
             bluetoothSequenceNumber = (byte)((bluetoothSequenceNumber + 1) & 0x0F);
             packet[2] = DualSenseConstants.BtOutputTag;
 
-            WriteCommonPayload(packet.AsSpan(3, DualSenseConstants.CommonOutputPayloadSize), state, dirtyFlags);
+            WriteCommonPayload(packet.Slice(3, DualSenseConstants.CommonOutputPayloadSize), state, dirtyFlags);
             BluetoothCrc32.SignBluetoothOutputReport(packet);
-            return packet;
+            return size;
         }
         else
         {
             int size = Math.Max(DualSenseConstants.OutputReportMinSizeUsb, usbReportLength);
-            var packet = new byte[size];
+            var packet = destination[..size];
+            packet.Clear();
             packet[0] = DualSenseConstants.OutputReportIdUsb;
 
-            WriteCommonPayload(packet.AsSpan(1, DualSenseConstants.CommonOutputPayloadSize), state, dirtyFlags);
-            return packet;
+            WriteCommonPayload(packet.Slice(1, DualSenseConstants.CommonOutputPayloadSize), state, dirtyFlags);
+            return size;
         }
     }
 

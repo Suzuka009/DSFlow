@@ -15,9 +15,8 @@ public sealed class RgbAnimationService : IDisposable
 {
     private readonly DualSenseHidService _hidService;
     private readonly RgbEngine _engine = new();
-    private readonly object _settingsLock = new();
 
-    private LightingSettings _settings = new(); // Defaults to LedMode.RainbowCycle
+    private volatile LightingSettings _settings = new(); // Defaults to LedMode.RainbowCycle
     private int _batteryPercent = 100;
     private BatteryChargingState _chargingState = BatteryChargingState.Unknown;
 
@@ -62,14 +61,11 @@ public sealed class RgbAnimationService : IDisposable
 
     public void ApplySettings(LightingSettings settings, bool forceImmediate = true)
     {
-        lock (_settingsLock)
-        {
-            _settings = settings.Clone();
-        }
+        // Publish a fresh immutable snapshot once on edit; the 30Hz/18Hz loop reads the reference with zero allocations.
+        _settings = settings.Clone();
         if (forceImmediate)
         {
             _forceImmediateSend = true;
-            // Immediately compute & push so UI slider/color changes feel instantaneous
             var immediate = ComputeImmediateColor();
             if (_hidService.IsConnected)
             {
@@ -84,7 +80,7 @@ public sealed class RgbAnimationService : IDisposable
         bool changed = _batteryPercent != batteryPercent || _chargingState != chargingState;
         _batteryPercent = batteryPercent;
         _chargingState = chargingState;
-        if (changed && GetSettingsSnapshot().Mode == LedMode.BatteryIndicator)
+        if (changed && _settings.Mode == LedMode.BatteryIndicator)
         {
             _forceImmediateSend = true;
         }
@@ -98,17 +94,10 @@ public sealed class RgbAnimationService : IDisposable
 
     public RgbColor ComputeImmediateColor()
     {
-        var snapshot = GetSettingsSnapshot();
-        return _engine.Step(snapshot, 0.0, _batteryPercent, _chargingState);
+        return _engine.Step(_settings, 0.0, _batteryPercent, _chargingState);
     }
 
-    private LightingSettings GetSettingsSnapshot()
-    {
-        lock (_settingsLock)
-        {
-            return _settings.Clone();
-        }
-    }
+    private LightingSettings GetSettingsSnapshot() => _settings;
 
     private void OnConnectionChanged(ControllerConnectionInfo info)
     {

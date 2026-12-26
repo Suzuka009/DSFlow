@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DualSenseFlow.Core.Models;
+using DualSenseFlow.Core.Updates;
 using DualSenseFlow.Services;
 
 namespace DualSenseFlow.ViewModels;
@@ -46,7 +47,7 @@ public sealed partial class AccentOptionItem : ObservableObject
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
-    private readonly ControllerCoordinatorService _coordinator;
+    private readonly IpcClientService _ipc;
     private readonly ThemeService _themeService;
     private bool _isLoading;
 
@@ -61,12 +62,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _resetControllerOnExit;
     [ObservableProperty] private bool _enableLowBatteryNotifications;
     [ObservableProperty] private int _lowBatteryThresholdPercent;
+    [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
     [ObservableProperty] private string _startupRegistryStatus = string.Empty;
     [ObservableProperty] private string _storageDirectory = string.Empty;
 
-    public SettingsViewModel(ControllerCoordinatorService coordinator, ThemeService themeService)
+    // Auto-Updater UI properties
+    [ObservableProperty] private string _currentVersionText = "v1.3.0";
+    [ObservableProperty] private bool _isCheckingUpdates;
+    [ObservableProperty] private bool _isDownloadingUpdate;
+    [ObservableProperty] private double _downloadProgressPercent;
+    [ObservableProperty] private bool _isUpdateAvailable;
+    [ObservableProperty] private string _latestVersionText = string.Empty;
+    [ObservableProperty] private string _releaseNotesSummary = string.Empty;
+    [ObservableProperty] private string _updateStatusMessage = "Up to date";
+
+    public SettingsViewModel(IpcClientService ipc, ThemeService themeService)
     {
-        _coordinator = coordinator;
+        _ipc = ipc;
         _themeService = themeService;
 
         foreach (var t in ThemeService.AvailableThemes)
@@ -83,11 +95,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _isLoading = true;
         try
         {
-            var s = _coordinator.Settings;
-            bool regEnabled = _coordinator.StartupRegistry.IsStartWithWindowsEnabled();
-            s.StartWithWindows = regEnabled;
-
-            StartWithWindows = regEnabled;
+            var s = _ipc.Settings;
+            StartWithWindows = s.StartWithWindows;
             StartMinimizedToTray = s.StartMinimizedToTray;
             MinimizeToTray = s.MinimizeToTray;
             CloseToTray = s.CloseToTray;
@@ -95,15 +104,34 @@ public sealed partial class SettingsViewModel : ObservableObject
             ResetControllerOnExit = s.ResetControllerOnExit;
             EnableLowBatteryNotifications = s.EnableLowBatteryNotifications;
             LowBatteryThresholdPercent = s.LowBatteryThresholdPercent;
-            StorageDirectory = _coordinator.ProfileStorage.StorageDirectory;
+            AutoCheckUpdatesOnStartup = s.AutoCheckUpdatesOnStartup;
+            StorageDirectory = _ipc.StorageDirectory;
 
             SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
             UpdateRegistryHint();
+            RefreshUpdateStatus();
         }
         finally
         {
             _isLoading = false;
         }
+    }
+
+    public void RefreshUpdateStatus()
+    {
+        ApplyUpdateSnapshot(_ipc.Telemetry.UpdateStatus);
+    }
+
+    private void ApplyUpdateSnapshot(UpdateStatusSnapshot u)
+    {
+        CurrentVersionText = u.CurrentVersion;
+        IsCheckingUpdates = u.IsChecking;
+        IsDownloadingUpdate = u.IsDownloading;
+        DownloadProgressPercent = u.DownloadProgressPercent;
+        IsUpdateAvailable = u.IsUpdateAvailable;
+        LatestVersionText = u.LatestVersion;
+        ReleaseNotesSummary = u.ReleaseNotesSummary;
+        UpdateStatusMessage = u.StatusMessage;
     }
 
     private void SyncAppearanceSelection(AppThemeId activeTheme, AppAccentId activeAccent)
@@ -129,25 +157,42 @@ public sealed partial class SettingsViewModel : ObservableObject
         SyncAppearanceSelection(_themeService.CurrentTheme, _themeService.CurrentAccent);
     }
 
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        IsCheckingUpdates = true;
+        UpdateStatusMessage = "Checking GitHub Releases...";
+        var result = await _ipc.CheckForUpdatesAsync();
+        ApplyUpdateSnapshot(result);
+    }
+
+    [RelayCommand]
+    private void DownloadAndInstallUpdate()
+    {
+        if (!IsUpdateAvailable || IsDownloadingUpdate)
+            return;
+
+        IsDownloadingUpdate = true;
+        DownloadProgressPercent = 0;
+        UpdateStatusMessage = $"Downloading DSFlow {LatestVersionText}...";
+        _ipc.TriggerDownloadAndInstallUpdate(relaunchWithUi: true);
+    }
+
     private void UpdateRegistryHint()
     {
         StartupRegistryStatus = StartWithWindows
-            ? @"Registered in HKCU\...\Run with --minimized (boots silently into tray with active RGB cycling)"
+            ? @"Registered as DSFlow in HKCU\...\Run with --minimized (zero-WPF daemon boots silently at ~4–8 MB RAM)"
             : "Not registered at Windows startup";
     }
 
     partial void OnStartWithWindowsChanged(bool value)
     {
         if (_isLoading) return;
-        bool ok = _coordinator.StartupRegistry.SetStartWithWindows(value);
-        if (!ok)
-        {
-            _isLoading = true;
-            StartWithWindows = _coordinator.StartupRegistry.IsStartWithWindowsEnabled();
-            _isLoading = false;
-        }
-        _coordinator.Settings.StartWithWindows = StartWithWindows;
-        _coordinator.ProfileStorage.SaveSettings();
+        _ipc.Settings.StartWithWindows = value;
+        _ipc.PushAppSettings();
+        _isLoading = true;
+        StartWithWindows = _ipc.Settings.StartWithWindows;
+        _isLoading = false;
         UpdateRegistryHint();
     }
 
@@ -158,11 +203,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnResetControllerOnExitChanged(bool value) => Persist(s => s.ResetControllerOnExit = value);
     partial void OnEnableLowBatteryNotificationsChanged(bool value) => Persist(s => s.EnableLowBatteryNotifications = value);
     partial void OnLowBatteryThresholdPercentChanged(int value) => Persist(s => s.LowBatteryThresholdPercent = Math.Clamp(value, 5, 50));
+    partial void OnAutoCheckUpdatesOnStartupChanged(bool value) => Persist(s => s.AutoCheckUpdatesOnStartup = value);
 
     private void Persist(Action<AppSettings> update)
     {
         if (_isLoading) return;
-        update(_coordinator.Settings);
-        _coordinator.ProfileStorage.SaveSettings();
+        update(_ipc.Settings);
+        _ipc.PushAppSettings();
     }
 }
