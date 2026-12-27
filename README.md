@@ -2,7 +2,14 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.4.3, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.4.4, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+
+## What's New in v1.4.4
+
+- **Fixed HidHide, BthPS3 & ViGEmBus Driver Downloads & Silent Install**:
+  - Corrected the broken HidHide (`v1.5.230.0`) and BthPS3 (`setup-v3.2.1`) GitHub Release download URLs, added dynamic latest-release asset resolution with catalog fallback, switched to verified silent installer flags (`/exenoui /qn /norestart` for HidHide, `/qn /norestart` for ViGEmBus & BthPS3), validated PE/MSI signatures, handled UAC cancellation and reboot-required exit code (`3010`), surfaced clear status/error messages in the Drivers list, and added a **Releases** manual-download fallback button.
+- **Original PS5 DualSense Studio Art in the Live Visualizer**:
+  - Embedded clean, de-fringed transparent studio artwork of the original two-tone Sony PlayStation 5 DualSense controller in the Dashboard visualizer with pixel-calibrated live overlays: glowing angled RGB lightbar slits along both sides of the touchpad, 5 white Player LEDs, trapezoid multi-touch tracking dots, live analog stick deadzone/travel indicators, L2/R2 trigger meters, and pressed button glows across all themes.
 
 ## What's New in v1.4.3
 

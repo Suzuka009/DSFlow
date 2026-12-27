@@ -119,10 +119,84 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
     private static readonly SolidColorBrush SwitchLedGreen = Freeze(new SolidColorBrush(MediaColor.FromRgb(74, 222, 128)));
     private static readonly MediaPen WhiteThinPen = Freeze(new MediaPen(MediaBrushes.White, 1.1));
 
+    // Pre-computed studio DualSense layout constants & frozen geometries (zero per-frame geometry allocation)
+    private const double DualSenseArtHeight = 254.0;
+    private const double DualSenseArtWidth = DualSenseArtHeight * (900.0 / 598.0);
+    private const double DualSenseArtX = (560.0 - DualSenseArtWidth) * 0.5;
+    private const double DualSenseArtY = 26.0;
+
+    private static readonly StreamGeometry DualSenseLeftSlitGeometry = BuildFrozenLightbarSlit(
+        ArtPt(0.300, 0.068), ArtPt(0.337, 0.303), ArtPt(0.343, 0.328), ArtPt(0.365, 0.336));
+    private static readonly StreamGeometry DualSenseRightSlitGeometry = BuildFrozenLightbarSlit(
+        ArtPt(0.700, 0.068), ArtPt(0.663, 0.303), ArtPt(0.657, 0.328), ArtPt(0.635, 0.336));
+    private static readonly StreamGeometry DualSenseTouchpadTrapezoidGeometry = BuildFrozenTouchpadTrapezoid();
+
+    private static System.Windows.Media.Imaging.BitmapImage? _dualSenseArtBitmap;
+    private static bool _dualSenseArtLoadAttempted;
+
     // Cached dynamic pens to avoid per-frame allocations
     private MediaBrush? _cachedOutlineSrc;
     private MediaPen _shellPen = Freeze(new MediaPen(MediaBrushes.Gray, 1.35));
     private MediaPen _subtlePen = Freeze(new MediaPen(MediaBrushes.Gray, 0.95));
+
+    public DualSenseVisualizerControl()
+    {
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+    }
+
+    private static WpfPoint ArtPt(double nx, double ny) =>
+        new(DualSenseArtX + nx * DualSenseArtWidth, DualSenseArtY + ny * DualSenseArtHeight);
+
+    private static StreamGeometry BuildFrozenLightbarSlit(WpfPoint top, WpfPoint bendStart, WpfPoint bendCtrl, WpfPoint bendEnd)
+    {
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(top, isFilled: false, isClosed: false);
+            ctx.LineTo(bendStart, isStroked: true, isSmoothJoin: true);
+            ctx.QuadraticBezierTo(bendCtrl, bendEnd, isStroked: true, isSmoothJoin: true);
+        }
+        g.Freeze();
+        return g;
+    }
+
+    private static StreamGeometry BuildFrozenTouchpadTrapezoid()
+    {
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(ArtPt(0.308, 0.052), isFilled: true, isClosed: true);
+            ctx.LineTo(ArtPt(0.692, 0.052), false, false);
+            ctx.LineTo(ArtPt(0.654, 0.326), false, false);
+            ctx.LineTo(ArtPt(0.346, 0.326), false, false);
+        }
+        g.Freeze();
+        return g;
+    }
+
+    private static System.Windows.Media.Imaging.BitmapImage? GetDualSenseArtBitmap()
+    {
+        if (_dualSenseArtLoadAttempted)
+            return _dualSenseArtBitmap;
+
+        _dualSenseArtLoadAttempted = true;
+        try
+        {
+            var bmp = new System.Windows.Media.Imaging.BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri("pack://application:,,,/Assets/dualsense_art.png", UriKind.Absolute);
+            bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bmp.EndInit();
+            if (bmp.CanFreeze) bmp.Freeze();
+            _dualSenseArtBitmap = bmp;
+        }
+        catch
+        {
+            _dualSenseArtBitmap = null;
+        }
+
+        return _dualSenseArtBitmap;
+    }
 
     private static T Freeze<T>(T freezable) where T : Freezable
     {
@@ -133,8 +207,8 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
     protected override WpfSize MeasureOverride(WpfSize availableSize)
     {
         double w = double.IsInfinity(availableSize.Width) ? 540 : availableSize.Width;
-        double h = double.IsInfinity(availableSize.Height) ? 285 : Math.Min(availableSize.Height, w * 0.54);
-        return new WpfSize(w, Math.Max(220, h));
+        double h = double.IsInfinity(availableSize.Height) ? 295 : Math.Min(availableSize.Height, w * 0.56);
+        return new WpfSize(w, Math.Max(230, h));
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -182,7 +256,7 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
 
         if (!IsControllerConnected)
         {
-            DrawLabel(dc, "Connect a PlayStation, Xbox, or Nintendo Switch controller to view live telemetry", 280, 274, 11, MutedTextBrush);
+            DrawLabel(dc, "Connect a PlayStation, Xbox, or Nintendo Switch controller to view live telemetry", 280, 283, 10.5, MutedTextBrush);
         }
 
         dc.Pop();
@@ -191,6 +265,16 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
 
     private void RenderPlayStationController(DrawingContext dc, ControllerHardwareType hw)
     {
+        var studioArt = hw is ControllerHardwareType.DualSense or ControllerHardwareType.DualSenseEdge
+            ? GetDualSenseArtBitmap()
+            : null;
+
+        if (studioArt is not null)
+        {
+            RenderOriginalDualSenseArt(dc, hw, studioArt);
+            return;
+        }
+
         var input = InputState;
         var rgb = LightbarColor;
         var lightbarColor = MediaColor.FromRgb(rgb.R, rgb.G, rgb.B);
@@ -234,15 +318,6 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
             dc.DrawEllipse(lit ? MediaBrushes.White : ButtonIdleFill, lit ? null : _subtlePen, new WpfPoint(250 + i * 15, 135), 2.3, 2.3);
         }
 
-        // DualSense Edge Fn / Back Paddle indicators
-        if (hw == ControllerHardwareType.DualSenseEdge)
-        {
-            DrawRoundedRect(dc, new Rect(188, 232, 34, 12), 5, ButtonIdleFill, _subtlePen);
-            DrawRoundedRect(dc, new Rect(338, 232, 34, 12), 5, ButtonIdleFill, _subtlePen);
-            DrawLabel(dc, "LB", 205, 232, 8, MutedTextBrush);
-            DrawLabel(dc, "RB", 355, 232, 8, MutedTextBrush);
-        }
-
         // Create & Options
         DrawRoundedRect(dc, new Rect(168, 66, 14, 24), 5, input.Create ? accentBrush : ButtonIdleFill, _subtlePen);
         DrawRoundedRect(dc, new Rect(378, 66, 14, 24), 5, input.Options ? accentBrush : ButtonIdleFill, _subtlePen);
@@ -262,6 +337,279 @@ public sealed class DualSenseVisualizerControl : FrameworkElement
         dc.DrawEllipse(input.PsButton ? accentBrush : ButtonIdleFill, _subtlePen, new WpfPoint(280, 178), 11, 11);
         DrawLabel(dc, "PS", 280, 172, 8.5, input.PsButton ? MediaBrushes.Black : MutedTextBrush);
         DrawRoundedRect(dc, new Rect(270, 202, 20, 7), 3, input.MuteButton ? AmberBrush : ButtonIdleFill, _subtlePen);
+    }
+
+    /// <summary>
+    /// Renders the official PS5 DualSense studio artwork with pixel-calibrated live overlays:
+    /// glowing angled RGB lightbar slits, 5 white Player LEDs, multi-touch touchpad dots,
+    /// analog stick deadzones &amp; travel indicators, L2/R2 trigger meters, and live pressed button glows.
+    /// </summary>
+    private void RenderOriginalDualSenseArt(DrawingContext dc, ControllerHardwareType hw, ImageSource art)
+    {
+        var input = InputState;
+        var rgb = LightbarColor;
+        var lightbarColor = MediaColor.FromRgb(rgb.R, rgb.G, rgb.B);
+        var lightbarBrush = new SolidColorBrush(lightbarColor);
+
+        var accentBrush = AccentBrush ?? lightbarBrush;
+        var accentColor = (accentBrush as SolidColorBrush)?.Color ?? lightbarColor;
+
+        const double artW = DualSenseArtWidth;
+        const double artH = DualSenseArtHeight;
+        const double artX = DualSenseArtX;
+        const double artY = DualSenseArtY;
+        var artRect = new Rect(artX, artY, artW, artH);
+
+        // 1. Live L2 & R2 analog trigger bars positioned cleanly above the left and right shoulders
+        double lShoulderCenterX = artX + 0.193 * artW;
+        double rShoulderCenterX = artX + 0.807 * artW;
+        DrawTriggerBar(dc, new Rect(lShoulderCenterX - 42, 4, 84, 14), input.L2Trigger, "L2", accentBrush, _subtlePen);
+        DrawTriggerBar(dc, new Rect(rShoulderCenterX - 42, 4, 84, 14), input.R2Trigger, "R2", accentBrush, _subtlePen);
+
+        // 2. Original Sony PS5 DualSense studio artwork
+        dc.DrawImage(art, artRect);
+
+        // 3. Glowing RGB Lightbar slits along both angled edges of the DualSense touchpad
+        bool hasLightbarGlow = rgb.R > 4 || rgb.G > 4 || rgb.B > 4;
+        if (hasLightbarGlow)
+        {
+            var outerGlowPen = new MediaPen(new SolidColorBrush(MediaColor.FromArgb(48, rgb.R, rgb.G, rgb.B)), 7.2)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round
+            };
+            var midGlowPen = new MediaPen(new SolidColorBrush(MediaColor.FromArgb(128, rgb.R, rgb.G, rgb.B)), 3.8)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round
+            };
+            var corePen = new MediaPen(new SolidColorBrush(MediaColor.FromArgb(245, rgb.R, rgb.G, rgb.B)), 1.9)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round
+            };
+            var hotCoreColor = MediaColor.FromArgb(
+                200,
+                (byte)Math.Min(255, rgb.R + (255 - rgb.R) * 0.65),
+                (byte)Math.Min(255, rgb.G + (255 - rgb.G) * 0.65),
+                (byte)Math.Min(255, rgb.B + (255 - rgb.B) * 0.65));
+            var hotCorePen = new MediaPen(new SolidColorBrush(hotCoreColor), 0.8)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round
+            };
+
+            dc.DrawGeometry(null, outerGlowPen, DualSenseLeftSlitGeometry);
+            dc.DrawGeometry(null, outerGlowPen, DualSenseRightSlitGeometry);
+            dc.DrawGeometry(null, midGlowPen, DualSenseLeftSlitGeometry);
+            dc.DrawGeometry(null, midGlowPen, DualSenseRightSlitGeometry);
+            dc.DrawGeometry(null, corePen, DualSenseLeftSlitGeometry);
+            dc.DrawGeometry(null, corePen, DualSenseRightSlitGeometry);
+            dc.DrawGeometry(null, hotCorePen, DualSenseLeftSlitGeometry);
+            dc.DrawGeometry(null, hotCorePen, DualSenseRightSlitGeometry);
+        }
+
+        // 4. Touchpad press tint & live 2-finger capacitive touch dots inside trapezoid bounds
+        if (input.TouchpadClick)
+        {
+            dc.DrawGeometry(
+                new SolidColorBrush(MediaColor.FromArgb(62, lightbarColor.R, lightbarColor.G, lightbarColor.B)),
+                null,
+                DualSenseTouchpadTrapezoidGeometry);
+        }
+
+        DrawTrapezoidTouchPoint(dc, artRect, input.Touch0, lightbarBrush);
+        DrawTrapezoidTouchPoint(dc, artRect, input.Touch1, AmberBrush);
+
+        // 5. 5 White Player Indicator LEDs right beneath the touchpad bottom bezel
+        byte ledMask = PlayerLedMask;
+        var ledGlowBrush = new SolidColorBrush(MediaColor.FromArgb(115, 255, 255, 255));
+        var ledOffBrush = new SolidColorBrush(MediaColor.FromArgb(70, 20, 24, 32));
+        for (int i = 0; i < 5; i++)
+        {
+            bool lit = (ledMask & (1 << i)) != 0;
+            var ledCenter = ArtPt(0.452 + i * 0.024, 0.349);
+            if (lit)
+            {
+                dc.DrawEllipse(ledGlowBrush, null, ledCenter, 3.8, 3.2);
+                dc.DrawEllipse(MediaBrushes.White, null, ledCenter, 1.85, 1.85);
+            }
+            else
+            {
+                dc.DrawEllipse(ledOffBrush, null, ledCenter, 1.35, 1.35);
+            }
+        }
+
+        // 6. Active Button Press Overlays (clean studio look when idle; vibrant glow on press)
+        var activeOverlayFill = new SolidColorBrush(MediaColor.FromArgb(145, accentColor.R, accentColor.G, accentColor.B));
+        var activeOverlayPen = new MediaPen(new SolidColorBrush(MediaColor.FromArgb(245, accentColor.R, accentColor.G, accentColor.B)), 1.5);
+
+        // L1 & R1 shoulders
+        if (input.L1)
+            DrawRotatedButtonGlow(dc, ArtPt(0.193, 0.041), 0.112 * artW, 0.036 * artH, -6.5, activeOverlayFill, activeOverlayPen);
+        if (input.R1)
+            DrawRotatedButtonGlow(dc, ArtPt(0.807, 0.041), 0.112 * artW, 0.036 * artH, 6.5, activeOverlayFill, activeOverlayPen);
+
+        // Create & Options slim pill buttons
+        if (input.Create)
+            DrawRotatedButtonGlow(dc, ArtPt(0.268, 0.132), 0.024 * artW, 0.068 * artH, -7.0, activeOverlayFill, activeOverlayPen);
+        if (input.Options)
+            DrawRotatedButtonGlow(dc, ArtPt(0.732, 0.132), 0.024 * artW, 0.068 * artH, 7.0, activeOverlayFill, activeOverlayPen);
+
+        // D-Pad active highlights
+        double dpadR = 0.0255 * artW;
+        if (input.DPadUp) dc.DrawEllipse(activeOverlayFill, activeOverlayPen, ArtPt(0.193, 0.213), dpadR, dpadR);
+        if (input.DPadDown) dc.DrawEllipse(activeOverlayFill, activeOverlayPen, ArtPt(0.193, 0.365), dpadR, dpadR);
+        if (input.DPadLeft) dc.DrawEllipse(activeOverlayFill, activeOverlayPen, ArtPt(0.141, 0.289), dpadR, dpadR);
+        if (input.DPadRight) dc.DrawEllipse(activeOverlayFill, activeOverlayPen, ArtPt(0.245, 0.289), dpadR, dpadR);
+
+        // PlayStation Face Buttons (△ ○ ✕ □) — light up in classic PlayStation colors when pressed
+        double faceR = 0.0315 * artW;
+        if (input.Triangle) DrawArtFacePress(dc, ArtPt(0.808, 0.183), faceR, MediaColor.FromRgb(92, 196, 145));
+        if (input.Circle) DrawArtFacePress(dc, ArtPt(0.878, 0.289), faceR, MediaColor.FromRgb(234, 118, 128));
+        if (input.Cross) DrawArtFacePress(dc, ArtPt(0.808, 0.393), faceR, MediaColor.FromRgb(122, 168, 232));
+        if (input.Square) DrawArtFacePress(dc, ArtPt(0.737, 0.289), faceR, MediaColor.FromRgb(218, 138, 190));
+
+        // PS Logo & Mic Mute button
+        if (input.PsButton)
+        {
+            dc.DrawEllipse(activeOverlayFill, activeOverlayPen, ArtPt(0.500, 0.488), 0.029 * artW, 0.029 * artW);
+        }
+        if (input.MuteButton)
+        {
+            var muteCenter = ArtPt(0.500, 0.569);
+            double mw = 0.044 * artW;
+            double mh = 0.020 * artH;
+            dc.DrawRoundedRectangle(
+                new SolidColorBrush(MediaColor.FromArgb(225, 235, 165, 65)),
+                new MediaPen(new SolidColorBrush(MediaColor.FromArgb(245, 255, 224, 155)), 1.0),
+                new Rect(muteCenter.X - mw * 0.5, muteCenter.Y - mh * 0.5, mw, mh),
+                2.5,
+                2.5);
+        }
+
+        // 7. Live Analog Stick overlays (deadzone ring, deflected stick indicator, L3/R3 press ring)
+        double stickR = 0.059 * artW;
+        DrawArtAnalogStick(dc, ArtPt(0.342, 0.493), stickR, input.LeftStickX, input.LeftStickY, input.L3, LeftDeadzone, accentColor);
+        DrawArtAnalogStick(dc, ArtPt(0.658, 0.493), stickR, input.RightStickX, input.RightStickY, input.R3, RightDeadzone, accentColor);
+
+        // DualSense Edge subtle Fn / Back Paddle badges when an Edge is connected
+        if (hw == ControllerHardwareType.DualSenseEdge)
+        {
+            var edgeL = ArtPt(0.342, 0.628);
+            var edgeR = ArtPt(0.658, 0.628);
+            DrawRoundedRect(dc, new Rect(edgeL.X - 16, edgeL.Y - 6, 32, 12), 5, ButtonIdleFill, _subtlePen);
+            DrawRoundedRect(dc, new Rect(edgeR.X - 16, edgeR.Y - 6, 32, 12), 5, ButtonIdleFill, _subtlePen);
+            DrawLabel(dc, "Fn L", edgeL.X, edgeL.Y - 6, 7.5, MutedTextBrush);
+            DrawLabel(dc, "Fn R", edgeR.X, edgeR.Y - 6, 7.5, MutedTextBrush);
+        }
+    }
+
+    private static void DrawRotatedButtonGlow(
+        DrawingContext dc,
+        WpfPoint center,
+        double width,
+        double height,
+        double angleDeg,
+        MediaBrush fill,
+        MediaPen pen)
+    {
+        dc.PushTransform(new RotateTransform(angleDeg, center.X, center.Y));
+        double radius = Math.Min(width, height) * 0.45;
+        dc.DrawRoundedRectangle(fill, pen, new Rect(center.X - width * 0.5, center.Y - height * 0.5, width, height), radius, radius);
+        dc.Pop();
+    }
+
+    private static void DrawArtFacePress(DrawingContext dc, WpfPoint center, double radius, MediaColor color)
+    {
+        var glow = new SolidColorBrush(MediaColor.FromArgb(65, color.R, color.G, color.B));
+        var fill = new SolidColorBrush(MediaColor.FromArgb(160, color.R, color.G, color.B));
+        var pen = new MediaPen(new SolidColorBrush(MediaColor.FromArgb(245, color.R, color.G, color.B)), 1.5);
+        dc.DrawEllipse(glow, null, center, radius + 2.8, radius + 2.8);
+        dc.DrawEllipse(fill, pen, center, radius, radius);
+    }
+
+    private static void DrawTrapezoidTouchPoint(DrawingContext dc, Rect artRect, TouchPointState pt, MediaBrush brush)
+    {
+        if (!pt.IsActive) return;
+
+        double nx = Math.Clamp((double)pt.X / DualSenseConstants.TouchpadMaxX, 0, 1);
+        double ny = Math.Clamp((double)pt.Y / DualSenseConstants.TouchpadMaxY, 0, 1);
+
+        // Interpolate trapezoid edges so touch dots stay strictly inside the real touchpad shape
+        double leftEdge = 0.318 + 0.040 * ny;
+        double rightEdge = 0.682 - 0.040 * ny;
+        double topEdge = 0.064;
+        double botEdge = 0.318;
+
+        double px = artRect.X + (leftEdge + nx * (rightEdge - leftEdge)) * artRect.Width;
+        double py = artRect.Y + (topEdge + ny * (botEdge - topEdge)) * artRect.Height;
+        dc.DrawEllipse(brush, WhiteThinPen, new WpfPoint(px, py), 4.8, 4.8);
+    }
+
+    private static void DrawArtAnalogStick(
+        DrawingContext dc,
+        WpfPoint center,
+        double radius,
+        byte rawX,
+        byte rawY,
+        bool pressed,
+        double deadzone,
+        MediaColor accentColor)
+    {
+        double nx = StickMath.NormalizeAxis(rawX);
+        double ny = StickMath.NormalizeAxis(rawY);
+        double mag = Math.Sqrt(nx * nx + ny * ny);
+        if (mag > 1.0) { nx /= mag; ny /= mag; }
+
+        bool isDeflected = mag > Math.Max(0.03, deadzone * 0.5);
+
+        // Subtle rim highlight (brightens on L3/R3 click or active deflection)
+        if (pressed)
+        {
+            dc.DrawEllipse(
+                new SolidColorBrush(MediaColor.FromArgb(72, accentColor.R, accentColor.G, accentColor.B)),
+                new MediaPen(new SolidColorBrush(MediaColor.FromArgb(240, accentColor.R, accentColor.G, accentColor.B)), 2.0),
+                center,
+                radius,
+                radius);
+        }
+        else if (isDeflected)
+        {
+            dc.DrawEllipse(
+                null,
+                new MediaPen(new SolidColorBrush(MediaColor.FromArgb(145, accentColor.R, accentColor.G, accentColor.B)), 1.3),
+                center,
+                radius,
+                radius);
+        }
+
+        // Translucent radial inner deadzone ring
+        double deadRadius = Math.Clamp(deadzone, 0.0, 0.6) * (radius - 3.5);
+        if (deadRadius > 1.5)
+        {
+            dc.DrawEllipse(
+                new SolidColorBrush(MediaColor.FromArgb(28, accentColor.R, accentColor.G, accentColor.B)),
+                new MediaPen(new SolidColorBrush(MediaColor.FromArgb(125, accentColor.R, accentColor.G, accentColor.B)), 0.95),
+                center,
+                deadRadius,
+                deadRadius);
+        }
+
+        // Live stick position dot
+        double maxTravel = radius - 4.5;
+        var dotCenter = new WpfPoint(center.X + nx * maxTravel, center.Y + ny * maxTravel);
+        byte dotAlpha = (isDeflected || pressed) ? (byte)245 : (byte)180;
+        dc.DrawEllipse(
+            new SolidColorBrush(MediaColor.FromArgb(dotAlpha, accentColor.R, accentColor.G, accentColor.B)),
+            WhiteThinPen,
+            dotCenter,
+            isDeflected || pressed ? 4.6 : 3.6,
+            isDeflected || pressed ? 4.6 : 3.6);
     }
 
     private void RenderXboxController(DrawingContext dc, ControllerHardwareType hw)

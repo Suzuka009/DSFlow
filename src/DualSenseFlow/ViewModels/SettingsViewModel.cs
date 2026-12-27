@@ -110,6 +110,7 @@ public sealed partial class DriverItemViewModel : ObservableObject
     public string Id { get; }
     public string Name { get; }
     public string Description { get; }
+    public string ReleasesPageUrl { get; private set; } = string.Empty;
 
     [ObservableProperty] private bool _isInstalled;
     [ObservableProperty] private bool _hasUpdate;
@@ -128,6 +129,8 @@ public sealed partial class DriverItemViewModel : ObservableObject
 
     public void UpdateFrom(DriverStatusDto dto)
     {
+        if (!string.IsNullOrWhiteSpace(dto.ReleasesPageUrl))
+            ReleasesPageUrl = dto.ReleasesPageUrl;
         IsInstalled = dto.IsInstalled;
         HasUpdate = dto.HasUpdate;
         IsInstalling = dto.IsInstalling;
@@ -199,12 +202,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Auto-Updater properties
     [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
-    [ObservableProperty] private string _currentVersionText = "v1.4.3";
+    [ObservableProperty] private string _currentVersionText = "v1.4.4";
     [ObservableProperty] private bool _isCheckingUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
     [ObservableProperty] private double _downloadProgressPercent;
     [ObservableProperty] private bool _isUpdateAvailable;
-    [ObservableProperty] private string _latestVersionText = "v1.4.3";
+    [ObservableProperty] private string _latestVersionText = "v1.4.4";
     [ObservableProperty] private string _releaseNotesSummary = string.Empty;
     [ObservableProperty] private string _updateStatusMessage = "Up to date";
 
@@ -613,6 +616,26 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(driverId)) return;
         _ipc.InstallDriver(driverId);
+    }
+
+    [RelayCommand]
+    private void OpenDriverReleases(string driverId)
+    {
+        if (string.IsNullOrWhiteSpace(driverId)) return;
+        string? url = DriverItems.FirstOrDefault(d => string.Equals(d.Id, driverId, StringComparison.OrdinalIgnoreCase))?.ReleasesPageUrl;
+        if (string.IsNullOrWhiteSpace(url))
+            url = DriverCatalog.FindById(driverId)?.ReleasesPageUrl;
+        if (string.IsNullOrWhiteSpace(url)) return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch { /* ignore */ }
     }
 
     [RelayCommand]

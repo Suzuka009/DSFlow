@@ -163,8 +163,8 @@ public static class UpdateVersionHelper
         """;
 
     /// <summary>
-    /// Parses a version string such as "v1.3.0", "1.3.0", "1.3.0.0", or "v1.3.0-beta.1"
-    /// into a normalized 3-part <see cref="Version"/> (Major.Minor.Build).
+    /// Parses a version string such as "v1.3.0", "1.3.0", "1.3.0.0", "v1.3.0-beta.1",
+    /// or prefixed tags like "setup-v3.2.1" into a normalized 3-part <see cref="Version"/> (Major.Minor.Build).
     /// </summary>
     public static bool TryParseSemVer(string? raw, out Version version)
     {
@@ -173,8 +173,21 @@ public static class UpdateVersionHelper
             return false;
 
         string cleaned = raw.Trim();
-        if (cleaned.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+
+        // Handle prefixed tags like "setup-v3.2.1" or "release_v1.5.0" without accepting "v-1.0.0"
+        int sepIdx = cleaned.IndexOfAny(['-', '_', '/']);
+        if (sepIdx >= 2 &&
+            cleaned.Length > sepIdx + 2 &&
+            char.ToLowerInvariant(cleaned[sepIdx + 1]) == 'v' &&
+            char.IsDigit(cleaned[sepIdx + 2]) &&
+            cleaned[..sepIdx].All(char.IsLetter))
+        {
+            cleaned = cleaned[(sepIdx + 2)..];
+        }
+        else if (cleaned.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+        {
             cleaned = cleaned[1..];
+        }
 
         // Strip pre-release or build metadata suffixes (-beta.1, +sha)
         int suffixIdx = cleaned.IndexOfAny(['-', '+']);

@@ -110,7 +110,7 @@
                     </Border>
                 </Grid>
 
-                <controls:DualSenseVisualizerControl Height="285"
+                <controls:DualSenseVisualizerControl Height="300"
                                                      HardwareType="{Binding HardwareType}"
                                                      SwitchColors="{Binding SwitchColors}"
                                                      AssignedPlayerSlot="{Binding AssignedPlayerSlot}"
