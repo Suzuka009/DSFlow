@@ -270,13 +270,17 @@
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,16" />
 
                         <Grid Margin="0,0,0,10">
-                            <StackPanel>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Accent Color" FontSize="13.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Click any swatch to apply, drag to reorder, right-click to Edit/Delete, or click + to pick any custom HEX/RGB/Spectrum color."
                                            Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Content="+ Custom Color"
                                         Style="{StaticResource PrimaryActionButtonStyle}"
                                         Command="{Binding AddCustomAccentSwatchCommand}"
@@ -356,7 +360,7 @@
                         <TextBlock Text="Windows Startup &amp; Background Tray" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,14" />
 
                         <Grid Margin="0,0,0,14">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Start with Windows" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="{Binding StartupRegistryStatus}" Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
                             </StackPanel>
@@ -367,7 +371,7 @@
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
 
                         <Grid Margin="0,0,0,14">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Start Minimized to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Launch hidden in the zero-WPF System Tray daemon while running RGB cycling and controller features."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -379,7 +383,7 @@
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
 
                         <Grid Margin="0,0,0,14">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Minimize to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Minimizing immediately unloads the WPF UI process so background RAM drops to ~4–8 MB."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -391,7 +395,7 @@
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
 
                         <Grid Margin="0,0,0,14">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Close Window to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Clicking close (×) keeps DSFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -403,7 +407,7 @@
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
 
                         <Grid Margin="0,0,0,14">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Auto-Apply Active Profile on Connect / Reconnect" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Automatically restores RGB cycling, adaptive triggers, player LEDs, and emulation mode on connect."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -415,7 +419,7 @@
                         <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
 
                         <Grid>
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Reset Controller &amp; Release Virtual Pad on Exit" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Cleanly clears adaptive triggers, stops rumble motors, releases LEDs, and disconnects all ViGEm virtual pads on exit."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -440,7 +444,7 @@
                         </Grid>
 
                         <Grid Margin="0,0,0,12">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Fullscreen-Friendly Click-Through Battery Overlay" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Renders a theme-matched overlay toast over borderless fullscreen games (WS_EX_TOPMOST + NOACTIVATE + TRANSPARENT) without Alt-Tabbing."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -450,7 +454,7 @@
                         </Grid>
 
                         <Grid Margin="0,0,0,12">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Enable Low &amp; Critical Battery Alerts" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Notify when wireless controller battery drops below the Low or Critical thresholds."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -460,7 +464,7 @@
                         </Grid>
 
                         <Grid Margin="0,0,0,12">
-                            <StackPanel Margin="0,0,16,0">
+                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Notify on Full Charge (100%)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Show a confirmation toast when your controller reaches 100% battery charge."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -653,7 +657,7 @@
                             </Grid>
 
                             <Grid Margin="0,4,0,12">
-                                <StackPanel Margin="0,0,16,0">
+                                <StackPanel Margin="0,0,64,0">
                                     <TextBlock Text="Automatically check for updates on startup" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <TextBlock Text="Checks GitHub Releases silently 15 seconds after startup with zero idle RAM overhead."
                                                Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -770,7 +774,7 @@
                         Visibility="{Binding ShowAboutSection, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                        <TextBlock Text="DSFlow v1.4.1 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
+                        <TextBlock Text="DSFlow v1.4.2 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                         <TextBlock Text="Created by Suzuka009 with Antigravity / Gemini AI Co-Developer. Single standalone DSFlow.exe with zero sidecar files."
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />

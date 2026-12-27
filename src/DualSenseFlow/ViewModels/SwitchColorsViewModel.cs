@@ -20,6 +20,8 @@ public sealed partial class SwitchColorsViewModel : ObservableObject
     [ObservableProperty] private string _statusMessage = "Factory colors are backed up automatically on connect.";
     [ObservableProperty] private bool _isSwitchConnected;
 
+    private string _syncedDeviceId = string.Empty;
+
     public SwitchControllerColors PreviewColors => new(BodyHex, ButtonsHex, LeftGripHex, RightGripHex);
 
     public SwitchColorsViewModel(IpcClientService ipc)
@@ -36,18 +38,20 @@ public sealed partial class SwitchColorsViewModel : ObservableObject
 
         if (slot is not null && slot.Capabilities.HasSwitchSpiColors)
         {
-            bool firstSync = !IsSwitchConnected;
+            // Reload when another controller is selected, so its colors aren't replaced by the previous one's
+            bool newController = !IsSwitchConnected || slot.DeviceId != _syncedDeviceId;
             IsSwitchConnected = true;
             ControllerName = slot.ControllerName;
             HardwareType = slot.HardwareType;
 
-            if (firstSync && slot.SwitchColors is not null)
+            if (newController && slot.SwitchColors is not null)
             {
                 BodyHex = slot.SwitchColors.BodyHex;
                 ButtonsHex = slot.SwitchColors.ButtonsHex;
                 LeftGripHex = slot.SwitchColors.LeftGripHex;
                 RightGripHex = slot.SwitchColors.RightGripHex;
                 OnPropertyChanged(nameof(PreviewColors));
+                _syncedDeviceId = slot.DeviceId;
             }
         }
         else
@@ -127,11 +131,14 @@ public sealed partial class SwitchColorsViewModel : ObservableObject
     private void ResetFactoryColors()
     {
         int slot = _ipc.Telemetry.SelectedPlayerSlot;
-        var (_, restored, msg) = _ipc.ResetSwitchColors(slot);
-        BodyHex = restored.BodyHex;
-        ButtonsHex = restored.ButtonsHex;
-        LeftGripHex = restored.LeftGripHex;
-        RightGripHex = restored.RightGripHex;
+        var (ok, restored, msg) = _ipc.ResetSwitchColors(slot);
+        if (ok)
+        {
+            BodyHex = restored.BodyHex;
+            ButtonsHex = restored.ButtonsHex;
+            LeftGripHex = restored.LeftGripHex;
+            RightGripHex = restored.RightGripHex;
+        }
         StatusMessage = msg;
         _ipc.RefreshTelemetry();
     }

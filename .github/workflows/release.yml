@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.4.1)'
+        description: 'Release tag to publish (e.g. v1.4.2)'
         required: true
-        default: 'v1.4.1'
+        default: 'v1.4.2'
 
 permissions:
   contents: write
@@ -88,11 +88,18 @@ jobs:
           $notes = @"
           ### DSFlow $tag (Standalone Windows x64)
 
-          - **Critical ViGEm & Virtual Device Loop Fix**: Strict Windows PnP + HID virtual device exclusion (`cfgmgr32.dll`), 350ms device-change debounce, disconnect circuit breaker, zero-physical-device guard, and guaranteed `ProcessExit` / `UnhandledException` ViGEm cleanup eliminate virtual DS4 connect/disconnect storms and system freezes.
-          - **Live Visualizer & Strict Per-Player Telemetry**: Full real-time input readers for PlayStation (DualSense / Edge / DS4), Xbox (XInput), and Nintendo Switch (Pro & Joy-Con L/R/Combined Pair + IMU), with strict active-player isolation across Dashboard, Stick Drift Tester, and Sidebar.
-          - **Idle-Only Stick Drift Detection**: Accurately separates **`Healthy`**, **`Active / Moving`**, and confirmed resting **`Stick Drift Detected`** (zero false drift warnings while moving or running the 360° Circularity Test).
-          - **Auto-Combined Joy-Con (L + R) Pair & Drag-and-Drop Multi-Player Slots**: Automatically pairs connected Joy-Con L + R into a unified dual-stick Player 1 with manual **Split / Combine** toggle, interactive Drag & Drop `P1–P4` slot reordering with dashed accent drop indicator, clean emulation dropdown labels, and per-row one-click **Install Driver / Install Pack** actions.
-          - **UI/UX & Centralized Storage Upgrade**: Categorized **Settings & Tray** sidebar with instant search, full **Custom Accent Color** swatch studio (`+` Color Picker, Eyedropper, drag-and-drop reorder, Reset), Proposal 02 Crisp White dropdown chevrons, Modern Crisp White Glowing Pill Sliders (protected via `ControlOverrides.xaml`), and centralized `%AppData%\DSFlow\` storage for Packs & Driver installers.
+          - **Reliability & Concurrency Fixes**:
+            - Fixed lock-ordering deadlock hazard in `DualSenseHidService` by running lightbar initialization outside `_streamLock` and offloading disconnect cleanup off `_outputLock`.
+            - Prevented UI freezes during update/driver checks by isolating slow network IPC commands onto a dedicated pipe (`SendSlowCommand`) and caching driver registry probes for 5 seconds.
+            - Added rollback-safe self-replacement in the PowerShell auto-updater (`DSFlow.exe.previous` restored on failure, deleted on success) and fixed `[ ]` folder wildcard bugs via `ProcessStartInfo`.
+            - Added atomic temporary-file writes (`WriteAtomically`) for settings and JSON profiles so crashes never leave truncated JSON.
+          - **Controller, Rumble, Emulation & Switch SPI Fixes**:
+            - Prevented ViGEm virtual pad unplug/replug glitches when the same target is already connected, stopped profile slider edits from overwriting active slot emulation targets, and fixed `Desktop / Couch Mouse` preset spawning a virtual pad.
+            - Scoped ViGEm game rumble strictly to the DualSense's assigned player slot, ensured closing the UI mid-rumble-test stops motors immediately, and released any held touchpad mouse click cleanly on disconnect/shutdown.
+            - Hardened Switch SPI Flash color reading (40-report window), refused to store fallback colors as "factory" backups, and synced colors cleanly when switching between multiple Switch controllers.
+            - Fixed System Tray battery/tooltip display when a non-DualSense controller is the active slot.
+          - **UI/UX & Accessibility Polish**:
+            - Added `OverridesDefaultStyle` and a clean `Choose…` placeholder to custom ComboBoxes, replaced bright system ListBox highlight on `ProfilesView` with a crisp accent ring, fixed ToggleSwitch label spacing across `EmulationView` and `SettingsView`, clamped Critical Battery threshold cleanly to Low Battery threshold, and wired screen-reader sidebar selection.
           - **Single Standalone Executable**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
 
           **SHA-256 (`DSFlow.exe`)**: ``${{ env.EXE_SHA256 }}``

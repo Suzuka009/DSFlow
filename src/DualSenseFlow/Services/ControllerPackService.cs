@@ -133,7 +133,12 @@ public sealed class ControllerPackService
         if (pack is null)
             return (false, $"Unknown controller pack: {packId}");
 
-        _liveOps[packId] = (true, 5, $"Preparing {pack.Name}...");
+        lock (_dismissedPrompts)
+        {
+            if (_liveOps.TryGetValue(packId, out var running) && running.IsDownloading)
+                return (false, $"{pack.Name} is already downloading.");
+            _liveOps[packId] = (true, 5, $"Preparing {pack.Name}...");
+        }
 
         try
         {

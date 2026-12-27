@@ -220,7 +220,7 @@
 
                 <!-- Auto-Match Emulation Toggle -->
                 <Grid Margin="0,0,0,12">
-                    <StackPanel Margin="0,0,16,0">
+                    <StackPanel Margin="0,0,64,0">
                         <TextBlock Text="Auto-Select Emulation Target on Connect / Disconnect" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="Automatically sets Emulation to Off when no controller is connected and matches the detected brand on connect (manual overrides always work)."
@@ -235,7 +235,7 @@
 
                 <!-- Auto-Combine Joy-Con Pair Toggle -->
                 <Grid>
-                    <StackPanel Margin="0,0,16,0">
+                    <StackPanel Margin="0,0,64,0">
                         <TextBlock Text="Auto-Combine Joy-Con (L + R) Pair into Player 1" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="Automatically merges Left and Right Joy-Cons into one unified dual-stick player slot when both are connected."
@@ -252,7 +252,7 @@
         <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
             <StackPanel>
                 <Grid Margin="0,0,0,14">
-                    <StackPanel Margin="0,0,16,0">
+                    <StackPanel Margin="0,0,64,0">
                         <TextBlock Text="Multi-Player Slots (Drag &amp; Drop to Reorder P1–P4)" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,3" />
                         <TextBlock Text="Drag any player row by its grip handle to swap Player 1–4 slots, automatically updating hardware Player LEDs and ViGEm order."
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
@@ -385,7 +385,7 @@
         <!-- Rumble Forwarding -->
         <Border Style="{StaticResource SectionCardStyle}">
             <Grid>
-                <StackPanel Margin="0,0,16,0">
+                <StackPanel Margin="0,0,64,0">
                     <TextBlock Text="Game Rumble Feedback Passthrough" Style="{StaticResource CardHeaderStyle}" />
                     <TextBlock Text="Routes virtual gamepad vibration directly back to physical haptic/rumble motors (scaled by Master Intensity)."
                                Style="{StaticResource FieldLabelStyle}" Margin="0,3,0,0" TextWrapping="Wrap" />

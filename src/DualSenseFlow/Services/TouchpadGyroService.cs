@@ -18,7 +18,9 @@ public sealed class TouchpadGyroService
 
     public void Reset()
     {
-        _touchpad.Reset();
+        var release = _touchpad.ReleaseAndReset();
+        if (release.LeftUp) NativeInputInjector.LeftUp();
+        if (release.RightUp) NativeInputInjector.RightUp();
         _gyro.Reset();
         _lastGyroTicks = 0;
         IsGyroAimActive = false;

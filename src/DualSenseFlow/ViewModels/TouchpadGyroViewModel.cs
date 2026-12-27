@@ -321,6 +321,11 @@ public sealed partial class TouchpadGyroViewModel : ObservableObject
     private void AutoSetDeadzones()
     {
         var activeSlot = _ipc.Telemetry.Players?.FirstOrDefault(p => p.SlotNumber == _ipc.Telemetry.SelectedPlayerSlot && p.IsConnected);
+        if (activeSlot is null && !_ipc.Telemetry.Connection.IsConnected)
+        {
+            AutoDeadzoneFeedback = "Connect a controller first, then let go of both sticks.";
+            return;
+        }
         var input = activeSlot?.Input ?? _ipc.Telemetry.Input;
         var l = StickDiagnosticsMath.EvaluateRestingDrift(input.LeftStickX, input.LeftStickY, LeftDeadzone);
         var r = StickDiagnosticsMath.EvaluateRestingDrift(input.RightStickX, input.RightStickY, RightDeadzone);

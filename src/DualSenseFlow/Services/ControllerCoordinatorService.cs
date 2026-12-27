@@ -82,7 +82,7 @@ public sealed class ControllerCoordinatorService : IDisposable
 
         HidService.ConnectionChanged += OnHidConnectionChanged;
         HidService.InputReceived += OnHidInputReceived;
-        ViGEm.GameRumbleReceived += OnViGEmGameRumbleReceived;
+        ViGEm.SlotGameRumbleReceived += OnViGEmGameRumbleReceived;
         MultiScanner.SecondaryControllerConnected += OnSecondaryControllerConnected;
         MultiScanner.SecondaryControllerDisconnected += OnSecondaryControllerDisconnected;
         MultiScanner.SecondaryInputReceived += OnSecondaryInputReceived;
@@ -177,8 +177,6 @@ public sealed class ControllerCoordinatorService : IDisposable
                 ? (slot?.EmulationTarget ?? ControllerCatalog.GetDefaultEmulationTarget(hwType))
                 : ActiveProfile.EmulationTarget;
 
-            ActiveProfile.EmulationTarget = target;
-            ActiveProfile.EmulationMode = ControllerCatalog.ToUnderlyingViGEmMode(target);
             SlotManager.SetSlotEmulationTarget(slotNum, target, isManualOverride: false);
 
             ViGEm.SetSlotPhysicalConnected(slotNum, true);
@@ -258,8 +256,6 @@ public sealed class ControllerCoordinatorService : IDisposable
         if (SlotManager.ConnectedCount == 0)
         {
             ViGEm.DisconnectAllVirtualControllers();
-            ActiveProfile.EmulationTarget = EmulationTargetMode.Off;
-            ActiveProfile.EmulationMode = VirtualControllerMode.Off;
         }
     }
 
@@ -313,8 +309,6 @@ public sealed class ControllerCoordinatorService : IDisposable
                 SlotManager.UpdateSlotTelemetry(slot.SlotNumber, slot.BatteryPercent, slot.ChargingState, VirtualControllerMode.Off);
             }
         }
-        ActiveProfile.EmulationTarget = EmulationTargetMode.Off;
-        ActiveProfile.EmulationMode = VirtualControllerMode.Off;
     }
 
     private void SyncAllSlotsHardwareAndViGEm()
@@ -444,8 +438,12 @@ public sealed class ControllerCoordinatorService : IDisposable
         }
     }
 
-    private void OnViGEmGameRumbleReceived(byte largeMotor, byte smallMotor)
+    private void OnViGEmGameRumbleReceived(int slotNumber, byte largeMotor, byte smallMotor)
     {
+        // Only the virtual pad in the DualSense's own player slot may drive its motors
+        if (slotNumber != (_dualSenseAssignedSlot > 0 ? _dualSenseAssignedSlot : 1))
+            return;
+
         var haptics = ActiveProfile.Haptics;
         if (!haptics.ForwardEmulatedRumble)
             return;
@@ -603,8 +601,6 @@ public sealed class ControllerCoordinatorService : IDisposable
         if (slot is null || !slot.IsConnected)
         {
             // Keep Off when no physical controller is connected in this slot (zero ghost virtual pads)
-            ActiveProfile.EmulationTarget = EmulationTargetMode.Off;
-            ActiveProfile.EmulationMode = VirtualControllerMode.Off;
             ViGEm.SetSlotEmulationTarget(Math.Clamp(slotNumber, 1, PlayerSlotManager.MaxSlots), EmulationTargetMode.Off);
             return;
         }
@@ -665,6 +661,7 @@ public sealed class ControllerCoordinatorService : IDisposable
     public void ShutdownCleanly()
     {
         MultiScanner.Dispose();
+        TouchpadGyro.Reset();
         OverlayService.Dispose();
         RgbAnimation.Dispose();
         if (Settings.ResetControllerOnExit && HidService.IsConnected)
@@ -683,7 +680,7 @@ public sealed class ControllerCoordinatorService : IDisposable
 
         HidService.ConnectionChanged -= OnHidConnectionChanged;
         HidService.InputReceived -= OnHidInputReceived;
-        ViGEm.GameRumbleReceived -= OnViGEmGameRumbleReceived;
+        ViGEm.SlotGameRumbleReceived -= OnViGEmGameRumbleReceived;
         MultiScanner.SecondaryControllerConnected -= OnSecondaryControllerConnected;
         MultiScanner.SecondaryControllerDisconnected -= OnSecondaryControllerDisconnected;
         MultiScanner.SecondaryInputReceived -= OnSecondaryInputReceived;

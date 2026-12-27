@@ -57,6 +57,15 @@ public sealed class TouchpadProcessor
     private ushort _tapStartX0;
     private ushort _tapStartY0;
 
+    /// <summary>Button releases owed to Windows if a click is still held, then a full state reset.</summary>
+    public MouseActionDelta ReleaseAndReset()
+    {
+        bool left = _prevClick && !_activePhysicalRightClick;
+        bool right = _prevClick && _activePhysicalRightClick;
+        Reset();
+        return new MouseActionDelta(0, 0, 0, 0, false, left, false, right, false, false);
+    }
+
     public void Reset()
     {
         _prevTouch0 = false;

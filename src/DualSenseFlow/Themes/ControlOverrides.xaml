@@ -223,6 +223,9 @@
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
                         <ToggleButton x:Name="ToggleBtn"
+                                      OverridesDefaultStyle="True"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"
                                       Focusable="False"
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                       ClickMode="Press">
@@ -317,6 +320,14 @@
                                           VerticalAlignment="Center"
                                           HorizontalAlignment="Left" />
 
+                        <TextBlock x:Name="Placeholder"
+                                   Text="Choose…"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Margin="14,0,40,0"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   Visibility="Collapsed" />
+
                         <Popup x:Name="PART_Popup"
                                Placement="Bottom"
                                VerticalOffset="4"
@@ -342,6 +353,11 @@
                             </Border>
                         </Popup>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="SelectedItem" Value="{x:Null}">
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -363,6 +379,8 @@
                             CornerRadius="12">
                         <DockPanel>
                             <ToggleButton x:Name="HeaderSite"
+                                          OverridesDefaultStyle="True"
+                                          HorizontalAlignment="Stretch"
                                           DockPanel.Dock="Top"
                                           IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                           Cursor="Hand"

@@ -124,12 +124,17 @@ public class UpdateVersionHelperTests
     }
 
     [Fact]
-    public void BuildPowerShellUpdateScript_DeletesOldMovesExactPathAndCleansTempDirWithLiteralPaths()
+    public void BuildPowerShellUpdateScript_SwapsExactPathAndCleansTempDirWithLiteralPaths()
     {
         string script = UpdateVersionHelper.BuildPowerShellUpdateScript();
 
         // Uses -LiteralPath for safe handling of spaces, brackets, and Unicode/Arabic paths
-        Assert.Contains("Remove-Item -LiteralPath $TargetExePath -Force", script);
+        // The old exe is set aside (not deleted) until the new one is in place
+        Assert.Contains("Move-Item -LiteralPath $TargetExePath -Destination $backupPath -Force", script);
+        Assert.Contains("Move-Item -LiteralPath $backupPath -Destination $TargetExePath -Force", script);
+        Assert.DoesNotContain("Remove-Item -LiteralPath $TargetExePath", script);
+        // Split-Path has no parameter set that takes both -LiteralPath and -Parent
+        Assert.DoesNotContain("Split-Path -LiteralPath", script);
         Assert.Contains("Move-Item -LiteralPath $StagedExePath -Destination $TargetExePath -Force", script);
         Assert.Contains("Remove-Item -LiteralPath $TempDir -Recurse -Force", script);
 

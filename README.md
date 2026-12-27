@@ -2,7 +2,13 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.4.1, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.4.2, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+
+## What's New in v1.4.2
+
+- **Stability, Concurrency & Safe Self-Updating**: Fixed HID lock-ordering hazard, isolated slow network IPC checks so the UI never freezes, cached driver registry probes, added atomic settings/profile JSON writes, and upgraded the PowerShell self-updater to rollback-safe swaps with bracket-safe paths.
+- **Emulation, Rumble, Touchpad & Switch SPI Hardening**: Prevented unnecessary ViGEm pad reconnects, scoped rumble strictly to the DualSense's player slot, stopped test rumble if the UI exits mid-test, released held touchpad clicks on disconnect/exit, hardened Switch SPI factory color backup/restore, and fixed multi-controller System Tray battery display.
+- **UI/UX Polish**: Added `Choose…` placeholder and `OverridesDefaultStyle` on custom ComboBoxes, replaced the system ListBox highlight in Profiles with a crisp accent ring, fixed ToggleSwitch text spacing, and added screen-reader sidebar navigation support.
 
 ## What's New in v1.4.1
 

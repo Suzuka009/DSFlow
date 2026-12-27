@@ -144,6 +144,28 @@ public sealed class IpcClientService : IDisposable
         }
     }
 
+    // Commands that wait on the internet get their own pipe, so the 33 ms telemetry
+    // poll on the UI thread never queues up behind them (that froze the window).
+    private IpcResponse? SendSlowCommand(string command)
+    {
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", IpcConstants.PipeName, PipeDirection.InOut, PipeOptions.None);
+            pipe.Connect(2000);
+            using var reader = new StreamReader(pipe, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
+            writer.WriteLine(JsonSerializer.Serialize(new IpcRequest(command, null), IpcConstants.JsonOptions));
+            string? respLine = reader.ReadLine();
+            return string.IsNullOrEmpty(respLine)
+                ? null
+                : JsonSerializer.Deserialize<IpcResponse>(respLine, IpcConstants.JsonOptions);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public bool RefreshTelemetry()
     {
         var resp = SendCommand("GetTelemetry");
@@ -309,7 +331,7 @@ public sealed class IpcClientService : IDisposable
 
     public Task<UpdateStatusSnapshot> CheckForUpdatesAsync() => Task.Run(() =>
     {
-        var resp = SendCommand("CheckForUpdates");
+        var resp = SendSlowCommand("CheckForUpdates");
         if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
         {
             var status = JsonSerializer.Deserialize<UpdateStatusSnapshot>(resp.PayloadJson, IpcConstants.JsonOptions);
@@ -429,7 +451,7 @@ public sealed class IpcClientService : IDisposable
 
     public Task<List<DualSenseFlow.Core.Drivers.DriverStatusDto>> CheckDriverUpdatesAsync() => Task.Run(() =>
     {
-        var resp = SendCommand("CheckDriverUpdates");
+        var resp = SendSlowCommand("CheckDriverUpdates");
         if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
         {
             var list = JsonSerializer.Deserialize<List<DualSenseFlow.Core.Drivers.DriverStatusDto>>(resp.PayloadJson, IpcConstants.JsonOptions);

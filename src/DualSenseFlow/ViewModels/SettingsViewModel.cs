@@ -199,12 +199,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Auto-Updater properties
     [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
-    [ObservableProperty] private string _currentVersionText = "v1.4.1";
+    [ObservableProperty] private string _currentVersionText = "v1.4.2";
     [ObservableProperty] private bool _isCheckingUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
     [ObservableProperty] private double _downloadProgressPercent;
     [ObservableProperty] private bool _isUpdateAvailable;
-    [ObservableProperty] private string _latestVersionText = "v1.4.1";
+    [ObservableProperty] private string _latestVersionText = "v1.4.2";
     [ObservableProperty] private string _releaseNotesSummary = string.Empty;
     [ObservableProperty] private string _updateStatusMessage = "Up to date";
 
@@ -657,8 +657,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnAutoApplyProfileOnConnectChanged(bool value) => PersistSettings();
     partial void OnResetControllerOnExitChanged(bool value) => PersistSettings();
     partial void OnEnableLowBatteryNotificationsChanged(bool value) => PersistSettings();
-    partial void OnLowBatteryThresholdPercentChanged(int value) => PersistSettings();
-    partial void OnCriticalBatteryThresholdPercentChanged(int value) => PersistSettings();
+    partial void OnLowBatteryThresholdPercentChanged(int value)
+    {
+        if (CriticalBatteryThresholdPercent > value)
+            CriticalBatteryThresholdPercent = value;
+        PersistSettings();
+    }
+    partial void OnCriticalBatteryThresholdPercentChanged(int value)
+    {
+        // The critical level can't sit above the low level; show what will actually be saved
+        if (value > LowBatteryThresholdPercent)
+            CriticalBatteryThresholdPercent = LowBatteryThresholdPercent;
+        else
+            PersistSettings();
+    }
     partial void OnNotifyOnFullChargeChanged(bool value) => PersistSettings();
     partial void OnEnableFullscreenOverlayToastChanged(bool value) => PersistSettings();
     partial void OnOverlayPositionChanged(OverlayCornerPosition value) => PersistSettings();

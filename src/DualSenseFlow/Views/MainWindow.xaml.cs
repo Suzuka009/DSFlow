@@ -21,9 +21,21 @@ public partial class MainWindow : FluentWindow
 
         InitializeComponent();
 
+        // Screen readers select sidebar items without clicking them, which skips Command
+        AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler(OnNavItemChecked));
+
         Loaded += (_, _) => _viewModel.SetUiActive(true);
         StateChanged += OnWindowStateChanged;
         Closing += OnWindowClosing;
+    }
+
+    private void OnNavItemChecked(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is System.Windows.Controls.RadioButton { CommandParameter: NavSection section, Command: { } navigate } &&
+            navigate.CanExecute(section))
+        {
+            navigate.Execute(section);
+        }
     }
 
     private void OnTitleBarMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

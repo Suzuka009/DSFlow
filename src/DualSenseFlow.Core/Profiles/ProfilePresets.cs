@@ -93,6 +93,7 @@ public static class ProfilePresets
             Description = "Touchpad Windows mouse enabled with slow ambient rainbow glow and emulation off.",
             IsBuiltIn = true,
             EmulationMode = VirtualControllerMode.Off,
+            EmulationTarget = EmulationTargetMode.Off,
             Lighting = new LightingSettings
             {
                 Mode = LedMode.RainbowCycle,

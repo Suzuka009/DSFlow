@@ -321,15 +321,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(pendingPackId))
         {
-            if (IsDownloadingPopupPack && !string.IsNullOrWhiteSpace(PackPopupId))
-            {
-                var donePack = packs?.FirstOrDefault(p => p.Id == PackPopupId);
-                if (donePack is { IsInstalled: true, IsDownloading: false })
-                {
-                    IsDownloadingPopupPack = false;
-                    ShowPackPopup = false;
-                }
-            }
+            // Controller unplugged, or the download finished: nothing left to offer
+            IsDownloadingPopupPack = false;
+            ShowPackPopup = false;
             return;
         }
 

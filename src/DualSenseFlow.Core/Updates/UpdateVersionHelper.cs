@@ -65,7 +65,7 @@ public static class UpdateVersionHelper
 
     /// <summary>
     /// Builds the hidden PowerShell helper script that waits for all DSFlow PIDs and file locks
-    /// to release, permanently deletes the old executable at TargetExePath (zero .old/.bak leftovers),
+    /// to release, sets the old executable aside (restored if the swap fails, deleted once it succeeds),
     /// moves the verified staged executable into TargetExePath (preserving exact folder/filename,
     /// spaces, and Unicode/Arabic paths), relaunches it, and deletes %TEMP%\DSFlow_Update completely.
     /// </summary>
@@ -118,34 +118,46 @@ public static class UpdateVersionHelper
             }
         }
 
-        # 3. Permanently delete old executable (no .old / .bak / duplicate files) and move new binary into exact path
+        # 3. Swap the new binary into the exact path. The old one is kept aside until the move
+        #    succeeds, so a failed move never leaves the user without an executable.
+        $installed = $false
         if (Test-Path -LiteralPath $StagedExePath) {
+            $backupPath = "$TargetExePath.previous"
             for ($attempt = 1; $attempt -le 20; $attempt++) {
                 try {
                     if (Test-Path -LiteralPath $TargetExePath) {
-                        Remove-Item -LiteralPath $TargetExePath -Force -ErrorAction Stop
+                        Move-Item -LiteralPath $TargetExePath -Destination $backupPath -Force -ErrorAction Stop
                     }
                     Move-Item -LiteralPath $StagedExePath -Destination $TargetExePath -Force -ErrorAction Stop
+                    $installed = $true
                     break
                 } catch {
+                    if ((Test-Path -LiteralPath $backupPath) -and -not (Test-Path -LiteralPath $TargetExePath)) {
+                        Move-Item -LiteralPath $backupPath -Destination $TargetExePath -Force
+                    }
                     Start-Sleep -Milliseconds 300
                 }
+            }
+            if ($installed -and (Test-Path -LiteralPath $backupPath)) {
+                Remove-Item -LiteralPath $backupPath -Force
             }
         }
 
         # 4. Relaunch updated executable from its exact original path
         if (Test-Path -LiteralPath $TargetExePath) {
-            $workDir = Split-Path -LiteralPath $TargetExePath -Parent
-            if ([string]::IsNullOrWhiteSpace($RelaunchArgs)) {
-                Start-Process -FilePath $TargetExePath -WorkingDirectory $workDir
-            } else {
-                Start-Process -FilePath $TargetExePath -ArgumentList $RelaunchArgs -WorkingDirectory $workDir
-            }
+            $workDir = [System.IO.Path]::GetDirectoryName($TargetExePath)
+            # ProcessStartInfo, because Start-Process treats [ ] in a folder name as wildcards
+            $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+            $startInfo.FileName = $TargetExePath
+            $startInfo.WorkingDirectory = $workDir
+            $startInfo.Arguments = $RelaunchArgs
+            [void][System.Diagnostics.Process]::Start($startInfo)
         }
 
         # 5. Clean up %TEMP%\DSFlow_Update\ completely (including this script itself)
         Start-Sleep -Milliseconds 300
-        if (Test-Path -LiteralPath $TempDir) {
+        # A failed install keeps the downloaded file for a retry
+        if ($installed -and (Test-Path -LiteralPath $TempDir)) {
             Remove-Item -LiteralPath $TempDir -Recurse -Force -ErrorAction SilentlyContinue
         }
         """;

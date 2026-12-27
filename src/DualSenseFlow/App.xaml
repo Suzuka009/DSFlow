@@ -76,7 +76,8 @@
                 <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
                 <Setter Property="FontSize" Value="12.5" />
                 <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
-                <Setter Property="Margin" Value="0,4,0,0" />
+                <Setter Property="Margin" Value="0,4,16,0" />
+                <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="CardHeaderStyle" TargetType="TextBlock">

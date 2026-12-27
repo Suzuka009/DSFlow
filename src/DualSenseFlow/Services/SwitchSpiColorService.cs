@@ -37,6 +37,7 @@ public sealed class SwitchSpiColorService
             return fallback;
 
         SwitchControllerColors detected = fallback;
+        bool wasRead = false;
         try
         {
             var device = DeviceList.Local.GetHidDevices(ControllerCatalog.NintendoVendorId)
@@ -53,12 +54,14 @@ public sealed class SwitchSpiColorService
                     stream.Write(req);
 
                     byte[] buf = new byte[Math.Max(64, device.GetMaxInputReportLength())];
-                    for (int attempt = 0; attempt < 8; attempt++)
+                    // Ordinary input reports arrive in between, so skip well past them
+                    for (int attempt = 0; attempt < 40; attempt++)
                     {
                         int n = stream.Read(buf, 0, buf.Length);
                         if (n >= 32 && SwitchSpiColorProtocol.TryParseReadColorsReply(buf.AsSpan(0, n), out var parsed))
                         {
                             detected = parsed;
+                            wasRead = true;
                             break;
                         }
                     }
@@ -72,7 +75,8 @@ public sealed class SwitchSpiColorService
 
         lock (_lock)
         {
-            if (!_factoryBackups.ContainsKey(devicePath))
+            // Never store the guessed default colors as this controller's "factory" backup
+            if (wasRead && !_factoryBackups.ContainsKey(devicePath))
             {
                 _factoryBackups[devicePath] = detected;
                 SaveBackupsLocked();
@@ -102,6 +106,9 @@ public sealed class SwitchSpiColorService
             if (!device.TryOpen(out HidStream stream))
                 return (false, "Could not open Switch controller HID stream (it may be held exclusively by another app).");
 
+            if (!HasBackup(devicePath))
+                ReadAndBackupFactoryColors(devicePath, ControllerHardwareType.SwitchProController);
+
             using (stream)
             {
                 stream.WriteTimeout = 500;
@@ -109,7 +116,9 @@ public sealed class SwitchSpiColorService
                 stream.Write(pkt);
             }
 
-            return (true, "Custom colors written to SPI Flash (0x6050) — persists on Nintendo Switch!");
+            return (true, HasBackup(devicePath)
+                ? "Custom colors written to SPI Flash (0x6050) — persists on Nintendo Switch!"
+                : "Colors written, but the original colors could not be read, so there is no backup for this controller.");
         }
         catch (Exception ex)
         {
@@ -129,7 +138,8 @@ public sealed class SwitchSpiColorService
         {
             if (!_factoryBackups.TryGetValue(devicePath, out factory!))
             {
-                factory = SwitchControllerColors.DefaultFor(hwType);
+                return (false, SwitchControllerColors.DefaultFor(hwType),
+                    "No backup of this controller's original colors, so nothing was written.");
             }
         }
 
@@ -173,6 +183,11 @@ public sealed class SwitchSpiColorService
         {
             // Ignore non-fatal LED update failures
         }
+    }
+
+    private bool HasBackup(string devicePath)
+    {
+        lock (_lock) return _factoryBackups.ContainsKey(devicePath);
     }
 
     private byte NextCounter() => (byte)(Interlocked.Increment(ref _packetCounter) & 0x0F);

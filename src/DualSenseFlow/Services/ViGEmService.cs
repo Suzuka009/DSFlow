@@ -265,6 +265,12 @@ public sealed class ViGEmService : IDisposable
     private void ConnectVirtualTargetLocked(int slotNumber, EmulationTargetMode target)
     {
         var slot = _slots[slotNumber - 1];
+
+        // Already running exactly this pad: keep it, so games don't see an unplug/replug
+        if (slot.PhysicalConnected && !_disposed && slot.ActiveTarget == target &&
+            (slot.Xbox360 is not null || slot.Ds4 is not null))
+            return;
+
         DisconnectVirtualTargetLocked(slot);
 
         // Strict guard: never spawn a virtual controller when no physical controller owns this slot

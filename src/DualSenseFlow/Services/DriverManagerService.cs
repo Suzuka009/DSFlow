@@ -22,6 +22,11 @@ public sealed class DriverManagerService
     private readonly ConcurrentDictionary<string, (bool IsInstalling, double Progress, string Status)> _liveOps = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _remoteVersions = new(StringComparer.OrdinalIgnoreCase);
 
+    // Detection walks the registry, and telemetry asks ~30 times a second
+    private const long DetectionCacheMs = 5000;
+    private readonly ConcurrentDictionary<string, (long At, bool Installed, string Version)> _detected = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _installStartLock = new();
+
     public static string DefaultDriversDirectory => Path.Combine(
         ProfileStorageService.DefaultRoamingDataDirectory,
         "Drivers");
@@ -33,6 +38,7 @@ public sealed class DriverManagerService
         _viGEm = viGEm;
         _driversDirectory = overrideDriversDirectory ?? DefaultDriversDirectory;
         Directory.CreateDirectory(_driversDirectory);
+        _viGEm.StatusChanged += _detected.Clear;
     }
 
     public (int FilesDeleted, double FreedMb) ClearCachedInstallers()
@@ -153,6 +159,7 @@ public sealed class DriverManagerService
         }
 
         _viGEm.RetryDriverDetection();
+        _detected.Clear();
         return GetAllDriverStatuses();
     }
 
@@ -166,7 +173,12 @@ public sealed class DriverManagerService
         if (drv is null)
             return (false, $"Unknown driver: {driverId}");
 
-        _liveOps[driverId] = (true, 5, $"Downloading {drv.Name}...");
+        lock (_installStartLock)
+        {
+            if (_liveOps.TryGetValue(driverId, out var running) && running.IsInstalling)
+                return (false, $"{drv.Name} is already being installed.");
+            _liveOps[driverId] = (true, 5, $"Downloading {drv.Name}...");
+        }
         string cacheDir = _driversDirectory;
 
         try
@@ -226,6 +238,7 @@ public sealed class DriverManagerService
                 _viGEm.RetryDriverDetection();
             }
 
+            _detected.Clear();
             var (installedNow, _) = DetectDriver(drv);
             _liveOps[driverId] = (false, installedNow ? 100 : 0, installedNow ? "Installed and ready" : "Installation cancelled or requires reboot");
 
@@ -244,6 +257,17 @@ public sealed class DriverManagerService
     }
 
     private (bool Installed, string Version) DetectDriver(DriverDescriptor drv)
+    {
+        long now = Environment.TickCount64;
+        if (_detected.TryGetValue(drv.Id, out var hit) && now - hit.At < DetectionCacheMs)
+            return (hit.Installed, hit.Version);
+
+        var (installed, version) = DetectDriverUncached(drv);
+        _detected[drv.Id] = (now, installed, version);
+        return (installed, version);
+    }
+
+    private (bool Installed, string Version) DetectDriverUncached(DriverDescriptor drv)
     {
         if (string.Equals(drv.Id, DriverCatalog.ViGEmBusId, StringComparison.OrdinalIgnoreCase))
         {

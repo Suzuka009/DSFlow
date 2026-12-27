@@ -119,6 +119,11 @@ public sealed class ProfileStorageService
                     {
                         profile.EmulationTarget = ControllerCatalog.FromLegacyViGEmMode(profile.EmulationMode);
                     }
+                    // Older builds saved this preset with an Xbox 360 target despite "emulation off"
+                    if (profile is { IsBuiltIn: true, Id: "desktop-couch", EmulationMode: VirtualControllerMode.Off })
+                    {
+                        profile.EmulationTarget = EmulationTargetMode.Off;
+                    }
                     _profiles.Add(profile);
                 }
             }
@@ -153,7 +158,7 @@ public sealed class ProfileStorageService
         try
         {
             string json = JsonSerializer.Serialize(Settings, JsonOptions);
-            File.WriteAllText(_settingsFilePath, json);
+            WriteAtomically(_settingsFilePath, json);
         }
         catch
         {
@@ -264,12 +269,20 @@ public sealed class ProfileStorageService
         try
         {
             string json = JsonSerializer.Serialize(profile, JsonOptions);
-            File.WriteAllText(GetProfilePath(profile.Id), json);
+            WriteAtomically(GetProfilePath(profile.Id), json);
         }
         catch
         {
             // Ignore transient IO failures
         }
+    }
+
+    // A crash or power cut mid-write must not leave a truncated JSON file behind
+    private static void WriteAtomically(string path, string contents)
+    {
+        string temp = $"{path}.{Environment.CurrentManagedThreadId}.tmp";
+        File.WriteAllText(temp, contents);
+        File.Move(temp, path, overwrite: true);
     }
 
     private static void MigrateLegacyDataDirectoryIfNeeded(string legacyDir, string targetDir)

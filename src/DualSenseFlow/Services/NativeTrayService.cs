@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using DualSenseFlow.Core.Hid;
 using DualSenseFlow.Core.Models;
+using DualSenseFlow.Core.MultiPlayer;
 
 namespace DualSenseFlow.Services;
 
@@ -339,6 +340,11 @@ public sealed class NativeTrayService : IDisposable
         return DefWindowProcW(hWnd, msg, wParam, lParam);
     }
 
+    // True when the slot on display isn't the DualSense that HidService is reading
+    private static bool IsOtherController(PlayerSlotState? slot, ControllerConnectionInfo conn) =>
+        slot?.IsConnected == true &&
+        (!conn.IsConnected || !string.Equals(slot.DeviceId, conn.DevicePath, StringComparison.OrdinalIgnoreCase));
+
     private void ShowNativeContextMenu()
     {
         nint hMenu = CreatePopupMenu();
@@ -359,7 +365,8 @@ public sealed class NativeTrayService : IDisposable
                 int slotNum = activeSlot?.IsConnected == true ? activeSlot.SlotNumber : 1;
                 var transportType = activeSlot?.IsConnected == true ? activeSlot.ConnectionType : conn.ConnectionType;
                 string transport = transportType == ConnectionType.Bluetooth ? "BT" : "USB";
-                int batt = conn.IsConnected ? _coordinator.HidService.LatestInput.BatteryPercent : (activeSlot?.BatteryPercent ?? 0);
+                int batt = IsOtherController(activeSlot, conn) ? activeSlot!.BatteryPercent
+                    : _coordinator.HidService.LatestInput.BatteryPercent;
                 statusLine = $"P{slotNum} • {ctrlName} ({transport}) • {batt}%";
             }
             else
@@ -472,12 +479,9 @@ public sealed class NativeTrayService : IDisposable
         var conn = _coordinator.HidService.ConnectionInfo;
         bool isConnected = conn.IsConnected || (activeSlot?.IsConnected == true);
 
-        int batteryPct = conn.IsConnected
-            ? _coordinator.HidService.LatestInput.BatteryPercent
-            : (activeSlot?.BatteryPercent ?? 0);
-        var chargingState = conn.IsConnected
-            ? _coordinator.HidService.LatestInput.ChargingState
-            : (activeSlot?.ChargingState ?? BatteryChargingState.Unknown);
+        bool useSlot = IsOtherController(activeSlot, conn);
+        int batteryPct = useSlot ? activeSlot!.BatteryPercent : _coordinator.HidService.LatestInput.BatteryPercent;
+        var chargingState = useSlot ? activeSlot!.ChargingState : _coordinator.HidService.LatestInput.ChargingState;
         bool isCharging = chargingState is BatteryChargingState.Charging or BatteryChargingState.Full;
 
         string tip;

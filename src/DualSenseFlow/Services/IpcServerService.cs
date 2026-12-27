@@ -75,6 +75,7 @@ public sealed class IpcServerService : IDisposable
 
     private async Task HandleClientAsync(NamedPipeServerStream pipe, CancellationToken ct)
     {
+        bool startedTestRumble = false;
         try
         {
             await using (pipe)
@@ -91,6 +92,8 @@ public sealed class IpcServerService : IDisposable
                     try
                     {
                         var request = JsonSerializer.Deserialize<IpcRequest>(line, IpcConstants.JsonOptions);
+                        if (request?.Command == "SetManualRumble") startedTestRumble = true;
+                        else if (request?.Command == "StopManualRumble") startedTestRumble = false;
                         response = request is null
                             ? new IpcResponse(false, Error: "Invalid IPC request.")
                             : await DispatchCommandAsync(request, ct).ConfigureAwait(false);
@@ -108,6 +111,12 @@ public sealed class IpcServerService : IDisposable
         catch
         {
             // Client disconnected cleanly (e.g. --ui process closed/minimized)
+        }
+        finally
+        {
+            // The UI went away mid rumble test: don't leave the motors spinning
+            if (startedTestRumble)
+                _coordinator.StopManualTestRumble();
         }
     }
 
@@ -350,20 +359,23 @@ public sealed class IpcServerService : IDisposable
     private void ApplyProfileEdits(ControllerProfile incoming)
     {
         var active = _coordinator.ActiveProfile;
+        // A UI copy of a profile that is no longer active must not overwrite the current one
+        if (incoming.Id != active.Id)
+            return;
+
         active.Lighting = incoming.Lighting.Clone();
         active.LeftTrigger = incoming.LeftTrigger.Clone();
         active.RightTrigger = incoming.RightTrigger.Clone();
         active.Haptics = incoming.Haptics.Clone();
         active.Sticks = incoming.Sticks.Clone();
-        active.EmulationTarget = incoming.EmulationTarget;
-        active.EmulationMode = ControllerCatalog.ToUnderlyingViGEmMode(incoming.EmulationTarget);
         active.Touchpad = incoming.Touchpad.Clone();
         active.Gyro = incoming.Gyro.Clone();
 
         _coordinator.ApplyLightingChanges(persist: false);
         _coordinator.ApplyBothTriggers(persist: false);
         _coordinator.ApplyHapticsSettings(persist: false);
-        _coordinator.SetEmulationTarget(active.EmulationTarget, _coordinator.SelectedPlayerSlot, persist: false);
+        // Emulation is changed only through SetSlotEmulationTarget: applying it here would
+        // overwrite the selected player's target on every slider tick.
         _coordinator.SaveActiveProfile();
     }
 

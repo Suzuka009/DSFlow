@@ -68,7 +68,7 @@
                         <TextBlock Text="{Binding RgbStatusText}" FontSize="14" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <TextBlock Text="Flag-isolated zero-latency LED stream" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="Live LED output" Style="{StaticResource FieldLabelStyle}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Border>
 

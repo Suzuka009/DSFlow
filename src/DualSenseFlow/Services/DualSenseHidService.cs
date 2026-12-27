@@ -203,9 +203,6 @@ public sealed class DualSenseHidService : IDisposable
                     maxIn,
                     maxOut);
 
-                // Cancel default PS5 Bluetooth startup fade pulse cleanly once on connect
-                SendInitializationLightbarSetup();
-
                 _readCts = new CancellationTokenSource();
                 var readToken = _readCts.Token;
                 _readTask = Task.Run(() => ReadLoop(stream, connType, maxIn, readToken), readToken);
@@ -219,6 +216,10 @@ public sealed class DualSenseHidService : IDisposable
                 return;
             }
         }
+
+        // Cancel default PS5 Bluetooth startup fade pulse cleanly once on connect.
+        // Done outside _streamLock: writers take _outputLock first, then _streamLock.
+        SendInitializationLightbarSetup();
 
         ConnectionChanged?.Invoke(ConnectionInfo);
     }
@@ -682,7 +683,8 @@ public sealed class DualSenseHidService : IDisposable
         }
         catch (IOException)
         {
-            HandleDisconnect(stream);
+            // We hold _outputLock here; disconnect handlers must not run under it
+            _ = Task.Run(() => HandleDisconnect(stream));
             return false;
         }
         catch (ObjectDisposedException)
