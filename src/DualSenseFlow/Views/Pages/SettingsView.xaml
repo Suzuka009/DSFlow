@@ -384,20 +384,8 @@
 
                         <Grid Margin="0,0,0,14">
                             <StackPanel Margin="0,0,64,0">
-                                <TextBlock Text="Minimize to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="Minimizing immediately unloads the WPF UI process so background RAM drops to ~4–8 MB."
-                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
-                                             IsChecked="{Binding MinimizeToTray, Mode=TwoWay}" />
-                        </Grid>
-
-                        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
-
-                        <Grid Margin="0,0,0,14">
-                            <StackPanel Margin="0,0,64,0">
                                 <TextBlock Text="Close Window to System Tray" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBlock Text="Clicking close (×) keeps DSFlow running quietly in the System Tray. Use Tray → Exit to fully quit."
+                                <TextBlock Text="Clicking close (×) unloads the WPF UI process to 0 MB RAM while keeping the background daemon in the System Tray. Minimizing (−) always minimizes to the taskbar."
                                            Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
                             </StackPanel>
                             <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -774,7 +762,7 @@
                         Visibility="{Binding ShowAboutSection, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                        <TextBlock Text="DSFlow v1.4.2 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
+                        <TextBlock Text="DSFlow v1.4.3 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                         <TextBlock Text="Created by Suzuka009 with Antigravity / Gemini AI Co-Developer. Single standalone DSFlow.exe with zero sidecar files."
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />

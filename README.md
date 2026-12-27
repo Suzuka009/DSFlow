@@ -2,7 +2,12 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.4.2, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.4.3, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+
+## What's New in v1.4.3
+
+- **Standard Windows Minimize to Taskbar**: Clicking **Minimize (`−`)** (or `Win + Down` / taskbar click) now strictly minimizes `DSFlow` to the taskbar so it restores in one click; only **Close (`×`)** unloads the WPF `--ui` process to the System Tray (0 MB UI RAM).
+- **Native `WindowChrome` Drag-to-Restore & Aero Snap**: Replaced manual `DragMove()` title bar handlers with native WPF `WindowChrome` (`CaptionHeight="40"`, `ResizeBorderThickness="6"`, `GlassFrameThickness="0"`), enabling smooth drag-down-to-restore from maximized, native title-bar double-click, Windows 11 Aero Snap, taskbar-safe maximization, and per-DPI maximized margin compensation.
 
 ## What's New in v1.4.2
 

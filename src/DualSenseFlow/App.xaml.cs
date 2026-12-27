@@ -127,7 +127,7 @@ public partial class App : System.Windows.Application
                     {
                         if (_mainWindow is null) return;
                         if (_mainWindow.WindowState == WindowState.Minimized)
-                            _mainWindow.WindowState = WindowState.Normal;
+                            SystemCommands.RestoreWindow(_mainWindow);
                         _mainWindow.Activate();
                         _mainWindow.Topmost = true;
                         _mainWindow.Topmost = false;

@@ -26,4 +26,12 @@ public sealed class V141BugfixTests
         Assert.True(touchpad.ReleaseAndReset().LeftUp);
         Assert.False(touchpad.ReleaseAndReset().HasAction);
     }
+
+    [Fact]
+    public void AppSettings_DefaultsToTaskbarMinimizeAndCloseToTray()
+    {
+        var settings = new AppSettings();
+        Assert.False(settings.MinimizeToTray);
+        Assert.True(settings.CloseToTray);
+    }
 }

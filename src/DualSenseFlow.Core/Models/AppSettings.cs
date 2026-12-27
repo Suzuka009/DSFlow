@@ -64,7 +64,7 @@ public sealed class AppSettings
     public string CustomAccentHex { get; set; } = "#7AA8E8";
     public bool StartWithWindows { get; set; } = false;
     public bool StartMinimizedToTray { get; set; } = false;
-    public bool MinimizeToTray { get; set; } = true;
+    public bool MinimizeToTray { get; set; } = false;
     public bool CloseToTray { get; set; } = true;
     public bool AutoApplyProfileOnConnect { get; set; } = true;
     public bool ResetControllerOnExit { get; set; } = true;

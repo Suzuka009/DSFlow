@@ -172,7 +172,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Startup & Tray
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _startMinimizedToTray;
-    [ObservableProperty] private bool _minimizeToTray = true;
+    [ObservableProperty] private bool _minimizeToTray;
     [ObservableProperty] private bool _closeToTray = true;
     [ObservableProperty] private bool _autoApplyProfileOnConnect = true;
     [ObservableProperty] private bool _resetControllerOnExit = true;
@@ -199,12 +199,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Auto-Updater properties
     [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
-    [ObservableProperty] private string _currentVersionText = "v1.4.2";
+    [ObservableProperty] private string _currentVersionText = "v1.4.3";
     [ObservableProperty] private bool _isCheckingUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
     [ObservableProperty] private double _downloadProgressPercent;
     [ObservableProperty] private bool _isUpdateAvailable;
-    [ObservableProperty] private string _latestVersionText = "v1.4.2";
+    [ObservableProperty] private string _latestVersionText = "v1.4.3";
     [ObservableProperty] private string _releaseNotesSummary = string.Empty;
     [ObservableProperty] private string _updateStatusMessage = "Up to date";
 

@@ -186,8 +186,9 @@
 
             <!-- Custom Title Bar Caption Buttons -->
             <Style x:Key="CaptionButtonStyle" TargetType="Button">
-                <Setter Property="Width" Value="44" />
-                <Setter Property="Height" Value="38" />
+                <Setter Property="Width" Value="46" />
+                <Setter Property="Height" Value="40" />
+                <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                 <Setter Property="BorderThickness" Value="0" />

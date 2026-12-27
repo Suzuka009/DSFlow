@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.4.2)'
+        description: 'Release tag to publish (e.g. v1.4.3)'
         required: true
-        default: 'v1.4.2'
+        default: 'v1.4.3'
 
 permissions:
   contents: write
@@ -88,18 +88,12 @@ jobs:
           $notes = @"
           ### DSFlow $tag (Standalone Windows x64)
 
-          - **Reliability & Concurrency Fixes**:
-            - Fixed lock-ordering deadlock hazard in `DualSenseHidService` by running lightbar initialization outside `_streamLock` and offloading disconnect cleanup off `_outputLock`.
-            - Prevented UI freezes during update/driver checks by isolating slow network IPC commands onto a dedicated pipe (`SendSlowCommand`) and caching driver registry probes for 5 seconds.
-            - Added rollback-safe self-replacement in the PowerShell auto-updater (`DSFlow.exe.previous` restored on failure, deleted on success) and fixed `[ ]` folder wildcard bugs via `ProcessStartInfo`.
-            - Added atomic temporary-file writes (`WriteAtomically`) for settings and JSON profiles so crashes never leave truncated JSON.
-          - **Controller, Rumble, Emulation & Switch SPI Fixes**:
-            - Prevented ViGEm virtual pad unplug/replug glitches when the same target is already connected, stopped profile slider edits from overwriting active slot emulation targets, and fixed `Desktop / Couch Mouse` preset spawning a virtual pad.
-            - Scoped ViGEm game rumble strictly to the DualSense's assigned player slot, ensured closing the UI mid-rumble-test stops motors immediately, and released any held touchpad mouse click cleanly on disconnect/shutdown.
-            - Hardened Switch SPI Flash color reading (40-report window), refused to store fallback colors as "factory" backups, and synced colors cleanly when switching between multiple Switch controllers.
-            - Fixed System Tray battery/tooltip display when a non-DualSense controller is the active slot.
-          - **UI/UX & Accessibility Polish**:
-            - Added `OverridesDefaultStyle` and a clean `Choose…` placeholder to custom ComboBoxes, replaced bright system ListBox highlight on `ProfilesView` with a crisp accent ring, fixed ToggleSwitch label spacing across `EmulationView` and `SettingsView`, clamped Critical Battery threshold cleanly to Low Battery threshold, and wired screen-reader sidebar selection.
+          - **Standard Windows Minimize to Taskbar**:
+            - Clicking **Minimize (`−`)** (or minimizing via taskbar / `Win + Down`) now strictly minimizes `DSFlow` to the Windows taskbar so it can be restored in one click (no longer closes or terminates `--ui`).
+            - Clicking **Close (`×`)** cleanly unloads the disposable WPF `--ui` process to **0 MB RAM** while keeping the background daemon, RGB cycling, and ViGEm active in the System Tray.
+          - **Native `WindowChrome` Drag-to-Restore & Aero Snap**:
+            - Replaced `FluentWindow` + manual `DragMove()` title bar handlers with native WPF `WindowChrome` (`WindowStyle="SingleBorderWindow"`, `AllowsTransparency="False"`, `CaptionHeight="40"`, `ResizeBorderThickness="6"`, `GlassFrameThickness="0"`, `UseAeroCaptionButtons="False"`).
+            - Grabbing the title bar while maximized and dragging downward now smoothly restores the window under the cursor, double-clicking toggles maximize/restore natively, Windows 11 Aero Snap works natively, maximizing never covers the taskbar, and per-DPI maximized margin compensation prevents outer-edge clipping.
           - **Single Standalone Executable**: Self-contained ``DSFlow.exe`` (${{ env.EXE_SIZE_MB }} MB) with zero loose DLLs or PDBs.
 
           **SHA-256 (`DSFlow.exe`)**: ``${{ env.EXE_SHA256 }}``
