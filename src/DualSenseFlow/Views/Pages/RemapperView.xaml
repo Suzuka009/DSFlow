@@ -1,0 +1,489 @@
+<UserControl x:Class="DualSenseFlow.Views.Pages.RemapperView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:controls="clr-namespace:DualSenseFlow.Controls"
+             xmlns:remap="clr-namespace:DualSenseFlow.Core.Remapping;assembly=DualSenseFlow.Core">
+    <UserControl.Resources>
+        <Style x:Key="StickModePillStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{DynamicResource CardElevatedBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="11,6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ActionLibChipStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFontFamily}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ChipBd"
+                                Background="{DynamicResource CardElevatedBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="9,5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChipBd" Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                <Setter TargetName="ChipBd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Header Row -->
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Margin="0,0,16,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Remapper" Style="{StaticResource PageTitleStyle}" />
+                    <Border Background="{DynamicResource CardElevatedBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="8,2"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="{Binding MappedCountBadge}"
+                                   FontFamily="{StaticResource MonoFontFamily}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="Map any button, trigger, or analog stick to DirectInput keyboard keys, combos, mouse buttons, scroll, media keys, and Turbo."
+                           Style="{StaticResource PageSubtitleStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="{DynamicResource CardSurfaceBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="12,7"
+                        Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Remapping" FontSize="12.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <ui:ToggleSwitch IsChecked="{Binding IsRemappingEnabled, Mode=TwoWay}"
+                                         VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Button Content="Desktop Mouse Preset"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        ToolTip="Load the curated Desktop Mouse layout (Left Stick Mouse, Right Stick Scroll, A/B clicks, Touchpad Alt+Tab, Triggers Volume)"
+                        Command="{Binding ApplyDesktopMousePresetCommand}"
+                        Margin="0,0,8,0" />
+                <Button Content="Clear All"
+                        Style="{StaticResource DangerActionButtonStyle}"
+                        ToolTip="Remove all button, turbo, and stick mappings from the active profile"
+                        Command="{Binding ClearAllMappingsCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Active Status Banner -->
+        <Border CornerRadius="10" Padding="14,10" Margin="0,0,0,16">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRemappingEnabled}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <TextBlock Text="{Binding MappingStatusBanner}"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Two-Column Workspace: Controller Controls + Inspector (Left) | Searchable Action Library (Right) -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="288" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT COLUMN -->
+            <StackPanel Grid.Column="0">
+                <!-- Interactive Controller Controls Grid -->
+                <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Controller Controls" Style="{StaticResource CardHeaderStyle}" />
+                                <TextBlock Text="Click any button, trigger, or stick to configure its action. Tiles light up live when pressed."
+                                           Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding ActiveProfileName}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding Controls}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Cursor="Hand"
+                                            Margin="0,0,8,8"
+                                            Padding="0"
+                                            BorderThickness="0"
+                                            Background="Transparent"
+                                            HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Stretch"
+                                            ToolTip="{Binding DisplayName}"
+                                            Command="{Binding DataContext.SelectControlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Id}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="TileBd" CornerRadius="9" Padding="10,9">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource CardElevatedBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+                                                            <Setter Property="BorderThickness" Value="1" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource CardSelectedBrush}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                                    <Setter Property="BorderThickness" Value="1.5" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsLivePressed}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                                    <Setter Property="BorderThickness" Value="1.5" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <ContentPresenter />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Text="{Binding ShortLabel}"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Text="⚡"
+                                                               FontSize="10"
+                                                               Foreground="{DynamicResource StatusWarningBrush}"
+                                                               Margin="0,0,4,0"
+                                                               Visibility="{Binding IsTurbo, Converter={StaticResource BoolToVis}}"
+                                                               ToolTip="Turbo enabled" />
+                                                    <Ellipse Width="7" Height="7"
+                                                             Fill="{DynamicResource AccentBrush}"
+                                                             Visibility="{Binding IsMapped, Converter={StaticResource BoolToVis}}" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="{Binding BindingSummary}"
+                                                       FontFamily="{StaticResource MonoFontFamily}"
+                                                       FontSize="10.5"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,4,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsMapped}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Selected Control Inspector -->
+                <Border Style="{StaticResource SectionCardStyle}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedControlName}" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,12" />
+
+                        <!-- Stick Mode Controls (shown when LS or RS selected) -->
+                        <StackPanel Visibility="{Binding IsStickSelected, Converter={StaticResource BoolToVis}}" Margin="0,0,0,14">
+                            <TextBlock Text="Stick Function" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                            <WrapPanel Margin="0,0,0,10">
+                                <Button Content="Off" Style="{StaticResource StickModePillStyle}"
+                                        Tag="{Binding SelectedStickMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static remap:StickRemapMode.Off}}"
+                                        Command="{Binding SetStickModeCommand}" CommandParameter="{x:Static remap:StickRemapMode.Off}" />
+                                <Button Content="Mouse" Style="{StaticResource StickModePillStyle}"
+                                        Tag="{Binding SelectedStickMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static remap:StickRemapMode.Mouse}}"
+                                        Command="{Binding SetStickModeCommand}" CommandParameter="{x:Static remap:StickRemapMode.Mouse}" />
+                                <Button Content="WASD" Style="{StaticResource StickModePillStyle}"
+                                        Tag="{Binding SelectedStickMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static remap:StickRemapMode.Wasd}}"
+                                        Command="{Binding SetStickModeCommand}" CommandParameter="{x:Static remap:StickRemapMode.Wasd}" />
+                                <Button Content="Arrow Keys" Style="{StaticResource StickModePillStyle}"
+                                        Tag="{Binding SelectedStickMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static remap:StickRemapMode.Arrows}}"
+                                        Command="{Binding SetStickModeCommand}" CommandParameter="{x:Static remap:StickRemapMode.Arrows}" />
+                                <Button Content="Scroll" Style="{StaticResource StickModePillStyle}"
+                                        Tag="{Binding SelectedStickMode, Converter={StaticResource EnumEquals}, ConverterParameter={x:Static remap:StickRemapMode.Scroll}}"
+                                        Command="{Binding SetStickModeCommand}" CommandParameter="{x:Static remap:StickRemapMode.Scroll}" />
+                            </WrapPanel>
+
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="Cursor / Scroll Speed" Style="{StaticResource FieldLabelStyle}" />
+                                <controls:EditableNumericReadout Value="{Binding SelectedStickSpeed, Mode=TwoWay}"
+                                                                 Minimum="1" Maximum="10" FormatString="0.0" Suffix="×" />
+                            </Grid>
+                            <Slider Minimum="1" Maximum="10" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                    Value="{Binding SelectedStickSpeed, Mode=TwoWay}" Margin="0,0,0,10" />
+
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock Text="Stick Remap Deadzone" Style="{StaticResource FieldLabelStyle}" />
+                                <controls:EditableNumericReadout Value="{Binding SelectedStickDeadzone, Mode=TwoWay}"
+                                                                 Minimum="0" Maximum="0.40" DisplayMultiplier="100" FormatString="0" Suffix="%" />
+                            </Grid>
+                            <Slider Minimum="0" Maximum="0.40" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                    Value="{Binding SelectedStickDeadzone, Mode=TwoWay}" Margin="0,0,0,12" />
+
+                            <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,12" />
+                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6">
+                                <Run Text="Stick Click Action (" /><Run Text="{Binding SelectedStickClickLabel, Mode=OneWay}" /><Run Text=")" />
+                            </TextBlock>
+                        </StackPanel>
+
+                        <!-- Action Binding Row -->
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Background="{DynamicResource CardElevatedBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,8"
+                                    Margin="0,0,10,0">
+                                <TextBlock Text="{Binding SelectedActionText}"
+                                           FontFamily="{StaticResource MonoFontFamily}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Record Key / Combo"
+                                        Style="{StaticResource PrimaryActionButtonStyle}"
+                                        Command="{Binding RecordActionCommand}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Clear"
+                                        Style="{StaticResource SecondaryActionButtonStyle}"
+                                        Visibility="{Binding HasSelectedAction, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding ClearSelectedActionCommand}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Per-Button Turbo Toggle -->
+                        <Grid>
+                            <StackPanel Margin="0,0,64,0">
+                                <TextBlock Text="Turbo (Rapid Fire)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Rapidly repeats the assigned action while held (configure rate below)."
+                                           Style="{StaticResource FieldLabelStyle}" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding SelectedTurboEnabled, Mode=TwoWay}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Global Remapper Settings -->
+                <Border Style="{StaticResource SectionCardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Remapper Behavior" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,12" />
+
+                        <Grid Margin="0,0,0,14">
+                            <StackPanel Margin="0,0,64,0">
+                                <TextBlock Text="PS / Home + Create / Back Toggles Remapping" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Press both buttons together from anywhere to toggle remapping on or off with release-latch protection."
+                                           Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ui:ToggleSwitch HorizontalAlignment="Right" VerticalAlignment="Center"
+                                             IsChecked="{Binding ToggleComboEnabled, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="Analog Trigger Press Point (L2 / R2)" Style="{StaticResource FieldLabelStyle}" />
+                            <controls:EditableNumericReadout Value="{Binding TriggerThreshold, Mode=TwoWay}"
+                                                             Minimum="0.10" Maximum="0.95" DisplayMultiplier="100" FormatString="0" Suffix="%" />
+                        </Grid>
+                        <Slider Minimum="0.10" Maximum="0.95" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                Value="{Binding TriggerThreshold, Mode=TwoWay}" Margin="0,0,0,10" />
+
+                        <Grid Margin="0,0,0,4">
+                            <TextBlock Text="Turbo Speed" Style="{StaticResource FieldLabelStyle}" />
+                            <controls:EditableNumericReadout Value="{Binding TurboRateHz, Mode=TwoWay}"
+                                                             Minimum="2" Maximum="30" FormatString="0" Suffix="/s" IsInteger="True" />
+                        </Grid>
+                        <Slider Minimum="2" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True"
+                                Value="{Binding TurboRateHz, Mode=TwoWay}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- RIGHT COLUMN: Searchable Action Library -->
+            <Border Grid.Column="2" Style="{StaticResource SectionCardStyle}" Padding="14" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Action Library" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,4" />
+                    <TextBlock Text="Click any action to assign to the selected button."
+                               Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,10" TextWrapping="Wrap" />
+
+                    <!-- Search Box -->
+                    <Border Background="{DynamicResource CardElevatedBrush}"
+                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,6"
+                            Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid>
+                                <TextBlock Text="Search keys, mouse, media…"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LibrarySearchQuery}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBox Text="{Binding LibrarySearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0"
+                                         FontSize="12"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         CaretBrush="{DynamicResource AccentBrush}"
+                                         VerticalContentAlignment="Center" />
+                            </Grid>
+                            <Button Grid.Column="1" Content="×" FontSize="13" Padding="4,0"
+                                    Background="Transparent" BorderThickness="0"
+                                    Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand"
+                                    Command="{Binding ClearLibrarySearchCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <Button Content="⏺ Record Key, Combo, or Mouse"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Command="{Binding RecordActionCommand}"
+                            Margin="0,0,0,12" />
+
+                    <!-- Categorized Action Groups -->
+                    <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Hidden">
+                        <ItemsControl ItemsSource="{Binding FilteredActionGroups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,12">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding GroupName}" Style="{StaticResource EyebrowLabelStyle}" />
+                                            <TextBlock Text="{Binding Count}" HorizontalAlignment="Right"
+                                                       FontFamily="{StaticResource MonoFontFamily}" FontSize="10"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding Label}"
+                                                            Style="{StaticResource ActionLibChipStyle}"
+                                                            ToolTip="{Binding Action}"
+                                                            Command="{Binding DataContext.AssignActionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding Action}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -115,7 +115,8 @@ public static class ProfilePresets
                 TwoFingerTapRightClick = true,
                 TwoFingerScroll = true
             },
-            Gyro = new GyroSettings { OutputMode = GyroOutputMode.Off }
+            Gyro = new GyroSettings { OutputMode = GyroOutputMode.Off },
+            Remapper = DualSenseFlow.Core.Remapping.RemapperProfileConfig.CreateDesktopMousePreset()
         }
     ];
 }

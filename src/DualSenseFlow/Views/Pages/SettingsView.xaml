@@ -718,8 +718,18 @@
                         </Border>
 
                         <WrapPanel>
-                            <Button Content="Open %AppData%\DSFlow Folder"
+                            <Button Content="Export Backup…"
                                     Style="{StaticResource PrimaryActionButtonStyle}"
+                                    ToolTip="Export all DSFlow profiles, remapping presets, and settings to a JSON backup file"
+                                    Command="{Binding ExportBackupCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Import Backup…"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    ToolTip="Import a DSFlow backup or a NovaDock backup (novadock-profiles.json / config.json)"
+                                    Command="{Binding ImportBackupCommand}"
+                                    Margin="0,0,8,8" />
+                            <Button Content="Open %AppData%\DSFlow Folder"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
                                     Command="{Binding OpenRoamingAppDataFolderCommand}"
                                     Margin="0,0,8,8" />
                             <Button Content="Clear Cached Installer Files"
@@ -769,7 +779,7 @@
                         Visibility="{Binding ShowAboutSection, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
                         <TextBlock Text="About DSFlow" Style="{StaticResource CardHeaderStyle}" Margin="0,0,0,6" />
-                        <TextBlock Text="DSFlow v1.4.4 (DualSenseFlow)  •  Multi-Controller (PlayStation / Xbox / Nintendo Switch)  •  Zero-WPF Daemon + Disposable UI"
+                        <TextBlock Text="DSFlow v1.5.0 (DualSenseFlow)  •  Multi-Controller + Keyboard/Mouse Remapper  •  Zero-WPF Daemon + Disposable UI"
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" />
                         <TextBlock Text="Created by Suzuka009 with Antigravity / Gemini AI Co-Developer. Single standalone DSFlow.exe with zero sidecar files."
                                    Style="{StaticResource FieldLabelStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />

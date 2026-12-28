@@ -96,6 +96,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<SwitchColorsViewModel>();
         services.AddSingleton<TriggersViewModel>();
         services.AddSingleton<TouchpadGyroViewModel>();
+        services.AddSingleton<RemapperViewModel>();
         services.AddSingleton<EmulationViewModel>();
         services.AddSingleton<ProfilesViewModel>();
         services.AddSingleton<SettingsViewModel>();

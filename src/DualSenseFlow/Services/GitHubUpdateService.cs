@@ -56,7 +56,7 @@ public sealed class GitHubUpdateService : IDisposable
         }
         catch { /* ignore */ }
 
-        return "v1.4.4";
+        return "v1.5.0";
     }
 
     /// <summary>

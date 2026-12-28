@@ -2,7 +2,18 @@
 
 *Formerly DualSenseFlow* — a lightweight, native Windows desktop application for Sony PlayStation 5 **DualSense** (`0x054C:0x0CE6`) and **DualSense Edge** (`0x054C:0x0DF2`) controllers built with **C# (.NET 8)**, **WPF**, and **WPF-UI**.
 
-> **Download Latest Release**: [DSFlow.exe (v1.4.4, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+> **Download Latest Release**: [DSFlow.exe (v1.5.0, Windows x64 Standalone)](https://github.com/Suzuka009/DSFlow/releases/latest/download/DSFlow.exe)
+
+## What's New in v1.5.0
+
+- **Full Native Controller-to-Keyboard/Mouse Remapper Studio (NovaDock Integration)**:
+  - Map any button or analog trigger (`Cross/A`, `Circle/B`, `Square/X`, `Triangle/Y`, `L1/R1`, `L2/R2`, `D-Pad`, `Create/Back`, `Options/Start`, `PS/Home`, `L3/R3`, `Touchpad`, `Mute/Misc`) to **DirectInput scan-code keyboard keys**, **multi-key combos** (`Ctrl+C`, `Alt+Tab`, `Win+Shift+S`, `Ctrl+Shift+Esc`, etc.), **mouse buttons** (`Left`, `Right`, `Middle`, `Back`, `Forward`), **scroll wheel** (hold-to-repeat), or **media keys** (`Play/Pause`, `Volume Up/Down`, `Mute`, `Next/Prev Track`).
+  - **Per-Button Turbo (Rapid Fire)** with configurable speed (`2–30 presses/sec`) and adjustable **Trigger Press Point** (`10%–95%`).
+  - **Sticks → Mouse / WASD / Arrow Keys / Scroll**: Independent Left and Right Stick modes with speed and deadzone sliders and smooth sub-pixel accumulation.
+  - **Interactive Key/Combo/Mouse Recorder & Searchable Action Library**: Live-lit button grid, one-click key/combo/mouse capture modal, categorized searchable action library, and one-click **Desktop Mouse Preset**.
+  - **Hardware Toggle & Tray Sync**: Press **`PS/Home + Create/Back`** from anywhere to toggle Remapping ON/OFF (with release-latch protection and fullscreen overlay/tray notification), plus a quick **Remapping** checkable toggle in the System Tray menu.
+- **Profile Backup Export & Import (DSFlow + NovaDock)**:
+  - Export all DSFlow profiles and settings to JSON and import either DSFlow backups or existing **NovaDock** (`novadock-profiles.json` / `config.json`) backups directly from **Settings → Backup & Data**.
 
 ## What's New in v1.4.4
 

@@ -39,6 +39,7 @@ public sealed class ControllerCoordinatorService : IDisposable
     public ControllerPackService PackService { get; }
     public DriverManagerService DriverManager { get; }
     public BatteryOverlayService OverlayService { get; }
+    public RemapperService Remapper { get; }
 
     public ControllerProfile ActiveProfile => ProfileStorage.ActiveProfile;
     public AppSettings Settings => ProfileStorage.Settings;
@@ -49,6 +50,7 @@ public sealed class ControllerCoordinatorService : IDisposable
     public event Action<int>? LowBatteryAlertTriggered;
     public event Action? FullBatteryAlertTriggered;
     public event Action<ControllerProfile>? ActiveProfileApplied;
+    public event Action<bool, bool>? RemappingStateChanged;
 
     public ControllerCoordinatorService(
         DualSenseHidService hidService,
@@ -62,7 +64,8 @@ public sealed class ControllerCoordinatorService : IDisposable
         MultiControllerScannerService? multiScanner = null,
         ControllerPackService? packService = null,
         DriverManagerService? driverManager = null,
-        BatteryOverlayService? overlayService = null)
+        BatteryOverlayService? overlayService = null,
+        RemapperService? remapper = null)
     {
         HidService = hidService;
         RgbAnimation = rgbAnimation;
@@ -79,6 +82,7 @@ public sealed class ControllerCoordinatorService : IDisposable
         PackService = packService ?? new ControllerPackService();
         DriverManager = driverManager ?? new DriverManagerService(viGEm);
         OverlayService = overlayService ?? new BatteryOverlayService();
+        Remapper = remapper ?? new RemapperService();
 
         HidService.ConnectionChanged += OnHidConnectionChanged;
         HidService.InputReceived += OnHidInputReceived;
@@ -186,6 +190,7 @@ public sealed class ControllerCoordinatorService : IDisposable
         else
         {
             TouchpadGyro.Reset();
+            Remapper.Reset();
             string pathToRemove = !string.IsNullOrEmpty(info.DevicePath) ? info.DevicePath : _dualSenseDevicePath;
             int removedSlot = !string.IsNullOrEmpty(pathToRemove)
                 ? SlotManager.UnregisterConnection(pathToRemove)
@@ -218,6 +223,7 @@ public sealed class ControllerCoordinatorService : IDisposable
 
     private void OnSecondaryControllerDisconnected(int slotNumber)
     {
+        Remapper.ReleaseAll();
         var remaining = SlotManager.GetSlot(slotNumber);
         if (remaining is not null && remaining.IsConnected)
         {
@@ -238,6 +244,15 @@ public sealed class ControllerCoordinatorService : IDisposable
     {
         if (slotNumber is < 1 or > PlayerSlotManager.MaxSlots)
             return;
+
+        if (slotNumber == _selectedPlayerSlot || (!HidService.IsConnected && SlotManager.ConnectedCount <= 1))
+        {
+            bool comboToggled = Remapper.ProcessFrame(in input, ActiveProfile.Remapper, Settings);
+            if (comboToggled)
+            {
+                SetRemappingEnabled(!Settings.RemappingEnabled, fromHardwareCombo: true, persist: true);
+            }
+        }
 
         if (ViGEm.IsSlotVirtualConnected(slotNumber))
         {
@@ -355,6 +370,16 @@ public sealed class ControllerCoordinatorService : IDisposable
         // 1. Touchpad Mouse + Gyro Aiming (zero-compromise input latency)
         var (gyroStickX, gyroStickY) = TouchpadGyro.ProcessFrame(input, profile.Touchpad, profile.Gyro);
 
+        // 1b. Keyboard / Mouse / Combo / Turbo / Stick Remapper (NovaDock engine)
+        if (slotNum == _selectedPlayerSlot || SlotManager.ConnectedCount <= 1)
+        {
+            bool comboToggled = Remapper.ProcessFrame(in input, profile.Remapper, Settings);
+            if (comboToggled)
+            {
+                SetRemappingEnabled(!Settings.RemappingEnabled, fromHardwareCombo: true, persist: true);
+            }
+        }
+
         // 2. Virtual Controller Emulation for this player's independent slot
         if (ViGEm.IsSlotVirtualConnected(slotNum))
         {
@@ -466,6 +491,7 @@ public sealed class ControllerCoordinatorService : IDisposable
         if (!ProfileStorage.SetActiveProfile(profileId))
             return;
 
+        Remapper.ReleaseAll();
         ApplyActiveProfileToHardware();
         int slotNum = GetActiveDisplaySlot()?.SlotNumber ?? 1;
         if (SlotManager.ConnectedCount > 0)
@@ -473,6 +499,32 @@ public sealed class ControllerCoordinatorService : IDisposable
             SetEmulationTarget(ActiveProfile.EmulationTarget, slotNum, persist: false);
         }
         ActiveProfileApplied?.Invoke(ActiveProfile);
+    }
+
+    public bool SetRemappingEnabled(bool enabled, bool fromHardwareCombo = false, bool persist = true)
+    {
+        Settings.RemappingEnabled = enabled;
+        Remapper.ReleaseAll();
+
+        if (persist)
+            ProfileStorage.SaveSettings();
+
+        if (fromHardwareCombo && Settings.EnableFullscreenOverlayToast)
+        {
+            var slot = GetActiveDisplaySlot();
+            int pct = slot?.IsConnected == true ? Math.Max(1, slot.BatteryPercent) : 100;
+            OverlayService.ShowOverlayToast(
+                enabled ? $"Remapping ON — {ActiveProfile.Name}" : "Remapping OFF",
+                enabled
+                    ? "Active via PS/Home + Create/Back combo. Press again to disable."
+                    : "Controller restored to normal input via PS/Home + Create/Back.",
+                pct,
+                Settings,
+                isWarning: false);
+        }
+
+        RemappingStateChanged?.Invoke(enabled, fromHardwareCombo);
+        return enabled;
     }
 
     public void ApplyActiveProfileToHardware()
@@ -661,6 +713,7 @@ public sealed class ControllerCoordinatorService : IDisposable
     public void ShutdownCleanly()
     {
         MultiScanner.Dispose();
+        Remapper.Reset();
         TouchpadGyro.Reset();
         OverlayService.Dispose();
         RgbAnimation.Dispose();

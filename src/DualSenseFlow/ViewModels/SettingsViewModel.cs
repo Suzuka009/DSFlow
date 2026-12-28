@@ -202,12 +202,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Auto-Updater properties
     [ObservableProperty] private bool _autoCheckUpdatesOnStartup = true;
-    [ObservableProperty] private string _currentVersionText = "v1.4.4";
+    [ObservableProperty] private string _currentVersionText = "v1.5.0";
     [ObservableProperty] private bool _isCheckingUpdates;
     [ObservableProperty] private bool _isDownloadingUpdate;
     [ObservableProperty] private double _downloadProgressPercent;
     [ObservableProperty] private bool _isUpdateAvailable;
-    [ObservableProperty] private string _latestVersionText = "v1.4.4";
+    [ObservableProperty] private string _latestVersionText = "v1.5.0";
     [ObservableProperty] private string _releaseNotesSummary = string.Empty;
     [ObservableProperty] private string _updateStatusMessage = "Up to date";
 
@@ -521,6 +521,65 @@ public sealed partial class SettingsViewModel : ObservableObject
         CacheStatusMessage = filesDeleted > 0
             ? $"Cleared {filesDeleted} cached installer file(s) ({freedMb:0.00} MB freed) from %AppData%\\DSFlow\\Drivers\\."
             : "Driver installer cache is already clean (0 files to remove).";
+    }
+
+    [RelayCommand]
+    private void ExportBackup()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export DSFlow Profiles & Settings Backup",
+            Filter = "DSFlow Backup (*.json)|*.json|All Files (*.*)|*.*",
+            FileName = "dsflow-backup.json",
+            DefaultExt = ".json"
+        };
+
+        if (dlg.ShowDialog() != true) return;
+
+        string? json = _ipc.ExportBackupJson();
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            CacheStatusMessage = "Could not export backup (daemon unavailable).";
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(dlg.FileName, json);
+            CacheStatusMessage = $"Exported all profiles and settings to {dlg.FileName}.";
+        }
+        catch (Exception ex)
+        {
+            CacheStatusMessage = $"Export failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ImportBackup()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import DSFlow or NovaDock Backup",
+            Filter = "DSFlow / NovaDock Backup (*.json)|*.json|All Files (*.*)|*.*",
+            DefaultExt = ".json"
+        };
+
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            string json = File.ReadAllText(dlg.FileName);
+            var (ok, message) = _ipc.ImportBackupJson(json);
+            CacheStatusMessage = message;
+            if (ok)
+            {
+                LoadFromSettings();
+            }
+        }
+        catch (Exception ex)
+        {
+            CacheStatusMessage = $"Import failed: {ex.Message}";
+        }
     }
 
     [RelayCommand]

@@ -84,4 +84,10 @@ public sealed class AppSettings
     public bool AutoCombineJoyConPair { get; set; } = true;
     public List<ColorSwatchItem> CustomColorSwatches { get; set; } = ColorSwatchItem.CreateDefaults();
     public List<ColorSwatchItem> CustomAccentSwatches { get; set; } = ColorSwatchItem.CreateDefaultAccents();
+
+    // Controller-to-Keyboard/Mouse Remapper (NovaDock integration)
+    public bool RemappingEnabled { get; set; } = false;
+    public bool ToggleRemappingComboEnabled { get; set; } = true;
+    public double RemapTriggerThreshold { get; set; } = 0.50;
+    public int RemapTurboRateHz { get; set; } = 12;
 }

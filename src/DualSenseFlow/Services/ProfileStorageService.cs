@@ -124,6 +124,11 @@ public sealed class ProfileStorageService
                     {
                         profile.EmulationTarget = EmulationTargetMode.Off;
                     }
+                    profile.Remapper ??= new DualSenseFlow.Core.Remapping.RemapperProfileConfig();
+                    if (profile is { IsBuiltIn: true, Id: "desktop-couch" } && profile.Remapper.MappedCount() == 0)
+                    {
+                        profile.Remapper = DualSenseFlow.Core.Remapping.RemapperProfileConfig.CreateDesktopMousePreset();
+                    }
                     _profiles.Add(profile);
                 }
             }
@@ -255,6 +260,65 @@ public sealed class ProfileStorageService
             SaveProfile(preset);
         }
         SetActiveProfile(ProfilePresets.DefaultProfileId);
+    }
+
+    public string ExportBackupJson() =>
+        ProfileBackupConverter.ExportDsFlowBackupJson(Settings, _profiles);
+
+    public (bool Success, string Message) ImportBackupJson(string json)
+    {
+        var parsed = ProfileBackupConverter.ParseBackupJson(json);
+        if (!parsed.Success)
+            return (false, parsed.Message);
+
+        if (string.Equals(parsed.SourceFormat, "DSFlow", StringComparison.OrdinalIgnoreCase))
+        {
+            // Replace or merge profiles from a native DSFlow backup
+            foreach (var profile in parsed.Profiles)
+            {
+                profile.Remapper ??= new DualSenseFlow.Core.Remapping.RemapperProfileConfig();
+                SaveProfile(profile);
+            }
+
+            if (parsed.Settings is not null)
+            {
+                parsed.Settings.CustomColorSwatches = parsed.Settings.CustomColorSwatches is { Count: > 0 }
+                    ? parsed.Settings.CustomColorSwatches
+                    : ColorSwatchItem.CreateDefaults();
+                parsed.Settings.CustomAccentSwatches = parsed.Settings.CustomAccentSwatches is { Count: > 0 }
+                    ? parsed.Settings.CustomAccentSwatches
+                    : ColorSwatchItem.CreateDefaultAccents();
+                Settings = parsed.Settings;
+                SaveSettings();
+            }
+        }
+        else
+        {
+            // NovaDock import: preserve existing DualSense profiles while adding all imported profiles
+            foreach (var profile in parsed.Profiles)
+            {
+                SaveProfile(profile);
+            }
+
+            if (parsed.Settings is not null)
+            {
+                Settings.RemappingEnabled = parsed.Settings.RemappingEnabled;
+                Settings.ToggleRemappingComboEnabled = parsed.Settings.ToggleRemappingComboEnabled;
+                Settings.RemapTriggerThreshold = parsed.Settings.RemapTriggerThreshold;
+                Settings.RemapTurboRateHz = parsed.Settings.RemapTurboRateHz;
+                Settings.EnableLowBatteryNotifications = parsed.Settings.EnableLowBatteryNotifications;
+                Settings.LowBatteryThresholdPercent = parsed.Settings.LowBatteryThresholdPercent;
+                SaveSettings();
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(parsed.ActiveProfileId))
+        {
+            SetActiveProfile(parsed.ActiveProfileId);
+        }
+
+        ProfilesChanged?.Invoke();
+        return (true, parsed.Message);
     }
 
     private string GetProfilePath(string id)

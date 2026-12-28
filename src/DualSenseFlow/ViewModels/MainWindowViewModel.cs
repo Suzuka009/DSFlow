@@ -18,6 +18,7 @@ public enum NavSection
     SwitchColors,
     Triggers,
     TouchpadGyro,
+    Remapper,
     Emulation,
     Profiles,
     Settings
@@ -48,6 +49,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public SwitchColorsViewModel SwitchColors { get; }
     public TriggersViewModel Triggers { get; }
     public TouchpadGyroViewModel TouchpadGyro { get; }
+    public RemapperViewModel Remapper { get; }
     public EmulationViewModel Emulation { get; }
     public ProfilesViewModel Profiles { get; }
     public SettingsViewModel Settings { get; }
@@ -93,6 +95,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SwitchColorsViewModel switchColors,
         TriggersViewModel triggers,
         TouchpadGyroViewModel touchpadGyro,
+        RemapperViewModel remapper,
         EmulationViewModel emulation,
         ProfilesViewModel profiles,
         SettingsViewModel settings)
@@ -103,6 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SwitchColors = switchColors;
         Triggers = triggers;
         TouchpadGyro = touchpadGyro;
+        Remapper = remapper;
         Emulation = emulation;
         Profiles = profiles;
         Settings = settings;
@@ -145,6 +149,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             NavSection.SwitchColors => SwitchColors,
             NavSection.Triggers => Triggers,
             NavSection.TouchpadGyro => TouchpadGyro,
+            NavSection.Remapper => Remapper,
             NavSection.Emulation => Emulation,
             NavSection.Profiles => Profiles,
             NavSection.Settings => Settings,
@@ -185,6 +190,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Lighting.LoadFromActiveProfile();
         Triggers.LoadFromActiveProfile();
         TouchpadGyro.LoadFromActiveProfile();
+        Remapper.LoadFromActiveProfile();
         Emulation.LoadFromActiveProfile();
         Profiles.RefreshList();
         Settings.LoadFromSettings();
@@ -244,6 +250,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 break;
             case NavSection.TouchpadGyro:
                 TouchpadGyro.RefreshTelemetry();
+                break;
+            case NavSection.Remapper:
+                Remapper.RefreshTelemetry();
                 break;
             case NavSection.Emulation:
                 Emulation.RefreshDriverStatus();

@@ -46,6 +46,7 @@ public sealed class NativeTrayService : IDisposable
     private const uint CmdToggleRgb = 1002;
     private const uint CmdCheckUpdates = 1003;
     private const uint CmdExit = 1004;
+    private const uint CmdToggleRemapping = 1005;
     private const uint CmdProfileBase = 2000;
 
     private delegate nint WndProcDelegate(nint hWnd, uint msg, nint wParam, nint lParam);
@@ -230,6 +231,7 @@ public sealed class NativeTrayService : IDisposable
         _coordinator.BatteryUpdated += OnBatteryUpdated;
         _coordinator.LowBatteryAlertTriggered += OnLowBatteryAlert;
         _coordinator.FullBatteryAlertTriggered += OnFullBatteryAlert;
+        _coordinator.RemappingStateChanged += OnRemappingStateChanged;
         _coordinator.RgbAnimation.PausedStateChanged += OnRgbPausedChanged;
         _updater.UpdateAvailableDetected += OnUpdateAvailableDetected;
 
@@ -292,6 +294,20 @@ public sealed class NativeTrayService : IDisposable
                 "Your controller is fully charged (100%).",
                 isWarning: false);
         }
+    }
+
+    private void OnRemappingStateChanged(bool enabled, bool fromHardwareCombo)
+    {
+        if (fromHardwareCombo && !_coordinator.Settings.EnableFullscreenOverlayToast)
+        {
+            ShowBalloon(
+                enabled ? "DSFlow — Remapping ON" : "DSFlow — Remapping OFF",
+                enabled
+                    ? $"Profile \"{ _coordinator.ActiveProfile.Name }\" remapping enabled via PS/Home + Create/Back."
+                    : "Remapping turned off via PS/Home + Create/Back.",
+                isWarning: false);
+        }
+        RefreshTrayIconAndTooltip();
     }
 
     private void OnUpdateAvailableDetected(string latestVersion)
@@ -379,6 +395,10 @@ public sealed class NativeTrayService : IDisposable
 
             AppendMenuW(hMenu, MfString, CmdOpenUi, "Open DSFlow");
 
+            bool remappingOn = _coordinator.Settings.RemappingEnabled;
+            uint remapFlags = MfString | (remappingOn ? MfChecked : 0u);
+            AppendMenuW(hMenu, remapFlags, CmdToggleRemapping, remappingOn ? "Remapping: ON (Click to Pause)" : "Remapping: OFF (Click to Enable)");
+
             bool rgbPaused = _coordinator.RgbAnimation.IsPaused;
             string rgbText = rgbPaused ? "Resume RGB Cycling" : "Pause RGB Cycling";
             uint rgbFlags = MfString | (!rgbPaused && _coordinator.ActiveProfile.Lighting.Mode == LedMode.RainbowCycle ? MfChecked : 0u);
@@ -412,6 +432,10 @@ public sealed class NativeTrayService : IDisposable
             if (cmd == CmdOpenUi)
             {
                 _openUiAction();
+            }
+            else if (cmd == CmdToggleRemapping)
+            {
+                _coordinator.SetRemappingEnabled(!_coordinator.Settings.RemappingEnabled, fromHardwareCombo: false, persist: true);
             }
             else if (cmd == CmdToggleRgb)
             {
@@ -620,6 +644,7 @@ public sealed class NativeTrayService : IDisposable
         _coordinator.BatteryUpdated -= OnBatteryUpdated;
         _coordinator.LowBatteryAlertTriggered -= OnLowBatteryAlert;
         _coordinator.FullBatteryAlertTriggered -= OnFullBatteryAlert;
+        _coordinator.RemappingStateChanged -= OnRemappingStateChanged;
         _coordinator.RgbAnimation.PausedStateChanged -= OnRgbPausedChanged;
         _updater.UpdateAvailableDetected -= OnUpdateAvailableDetected;
 

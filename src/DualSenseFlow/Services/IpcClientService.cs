@@ -464,6 +464,40 @@ public sealed class IpcClientService : IDisposable
         return Telemetry.Drivers ?? [];
     });
 
+    public void SetRemappingEnabled(bool enabled)
+    {
+        var resp = SendCommand("SetRemappingEnabled", enabled);
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var full = JsonSerializer.Deserialize<FullDaemonSnapshotDto>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (full is not null) ApplyFullSnapshot(full);
+        }
+    }
+
+    public string? ExportBackupJson()
+    {
+        var resp = SendCommand("ExportBackupJson");
+        if (resp?.Ok == true && !string.IsNullOrEmpty(resp.PayloadJson))
+            return JsonSerializer.Deserialize<string>(resp.PayloadJson, IpcConstants.JsonOptions);
+        return null;
+    }
+
+    public (bool Ok, string Message) ImportBackupJson(string json)
+    {
+        var resp = SendCommand("ImportBackupJson", json);
+        if (resp is null) return (false, "Daemon IPC unavailable.");
+        if (resp.Ok && !string.IsNullOrEmpty(resp.PayloadJson))
+        {
+            var res = JsonSerializer.Deserialize<IpcServerService.BackupImportIpcResult>(resp.PayloadJson, IpcConstants.JsonOptions);
+            if (res is not null)
+            {
+                if (res.Snapshot is not null) ApplyFullSnapshot(res.Snapshot);
+                return (res.Ok, res.Message);
+            }
+        }
+        return (false, resp.Error ?? "Failed to import backup.");
+    }
+
     public void InstallDriver(string driverId) => SendCommand("InstallDriver", driverId);
     public void PreviewOverlayToast() => SendCommand("PreviewOverlayToast");
     public void ShutdownDaemon() => SendCommand("ShutdownDaemon");

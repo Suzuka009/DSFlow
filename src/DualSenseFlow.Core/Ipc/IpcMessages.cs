@@ -82,7 +82,8 @@ public sealed record TelemetrySnapshotDto(
     string? PendingPackPromptId = null,
     string? MissingDriverAlertId = null,
     bool CanSplitJoyConPair = false,
-    bool CanCombineJoyCons = false);
+    bool CanCombineJoyCons = false,
+    bool IsRemappingEnabled = false);
 
 public sealed record FullDaemonSnapshotDto(
     TelemetrySnapshotDto Telemetry,

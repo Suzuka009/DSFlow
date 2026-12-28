@@ -40,6 +40,9 @@
         <DataTemplate DataType="{x:Type vm:TouchpadGyroViewModel}">
             <pages:TouchpadGyroView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RemapperViewModel}">
+            <pages:RemapperView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:EmulationViewModel}">
             <pages:EmulationView />
         </DataTemplate>
@@ -93,7 +96,7 @@
                                 Padding="5,1"
                                 Margin="8,0,0,0"
                                 VerticalAlignment="Center">
-                            <TextBlock Text="v1.4.4"
+                            <TextBlock Text="v1.5.0"
                                        FontSize="9.5"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextMutedBrush}" />
@@ -327,6 +330,21 @@
                                           StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
                                 </Viewbox>
                                 <TextBlock Text="{Binding MotionTabTitle}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton Style="{StaticResource SidebarNavItemStyle}"
+                                     ToolTip="Remap buttons, triggers, and sticks to keyboard keys, combos, mouse buttons, scroll, media keys, and Turbo"
+                                     IsChecked="{Binding SelectedSection, Converter={StaticResource EnumEquals}, ConverterParameter=Remapper, Mode=OneWay}"
+                                     Command="{Binding NavigateCommand}"
+                                     CommandParameter="{x:Static vm:NavSection.Remapper}">
+                            <StackPanel Orientation="Horizontal">
+                                <Viewbox Width="16" Height="16" Margin="0,0,11,0">
+                                    <Path Data="{StaticResource IconRemapper}"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                          StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="24" Height="24" />
+                                </Viewbox>
+                                <TextBlock Text="Remapper" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 

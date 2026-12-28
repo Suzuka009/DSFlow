@@ -1,3 +1,5 @@
+using DualSenseFlow.Core.Remapping;
+
 namespace DualSenseFlow.Core.Models;
 
 public enum VirtualControllerMode
@@ -140,6 +142,7 @@ public sealed class ControllerProfile
     public EmulationTargetMode EmulationTarget { get; set; } = EmulationTargetMode.Xbox360;
     public TouchpadSettings Touchpad { get; set; } = new();
     public GyroSettings Gyro { get; set; } = new();
+    public RemapperProfileConfig Remapper { get; set; } = new();
 
     public ControllerProfile Clone(string? newName = null, bool clearBuiltIn = false) => new()
     {
@@ -155,6 +158,7 @@ public sealed class ControllerProfile
         EmulationMode = EmulationMode,
         EmulationTarget = EmulationTarget,
         Touchpad = Touchpad.Clone(),
-        Gyro = Gyro.Clone()
+        Gyro = Gyro.Clone(),
+        Remapper = (Remapper ?? new RemapperProfileConfig()).Clone()
     };
 }

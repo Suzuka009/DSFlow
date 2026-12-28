@@ -347,6 +347,34 @@ public sealed class IpcServerService : IDisposable
                 return new IpcResponse(true);
             }
 
+            case "SetRemappingEnabled":
+            {
+                bool enabled = DeserializePayload<bool>(req.PayloadJson);
+                _coordinator.SetRemappingEnabled(enabled, fromHardwareCombo: false, persist: true);
+                return OkPayload(BuildFullSnapshot());
+            }
+
+            case "ExportBackupJson":
+            {
+                string json = _coordinator.ProfileStorage.ExportBackupJson();
+                return OkPayload(json);
+            }
+
+            case "ImportBackupJson":
+            {
+                string? json = DeserializePayload<string>(req.PayloadJson);
+                if (string.IsNullOrWhiteSpace(json))
+                    return new IpcResponse(false, Error: "Backup JSON is empty.");
+
+                var (ok, msg) = _coordinator.ProfileStorage.ImportBackupJson(json);
+                if (!ok)
+                    return new IpcResponse(false, Error: msg);
+
+                _coordinator.Remapper.ReleaseAll();
+                _coordinator.ApplyActiveProfileToHardware();
+                return OkPayload(new BackupImportIpcResult(true, msg, BuildFullSnapshot()));
+            }
+
             case "ShutdownDaemon":
                 _requestDaemonExit();
                 return new IpcResponse(true);
@@ -370,6 +398,7 @@ public sealed class IpcServerService : IDisposable
         active.Sticks = incoming.Sticks.Clone();
         active.Touchpad = incoming.Touchpad.Clone();
         active.Gyro = incoming.Gyro.Clone();
+        active.Remapper = (incoming.Remapper ?? new DualSenseFlow.Core.Remapping.RemapperProfileConfig()).Clone();
 
         _coordinator.ApplyLightingChanges(persist: false);
         _coordinator.ApplyBothTriggers(persist: false);
@@ -407,6 +436,14 @@ public sealed class IpcServerService : IDisposable
         s.AutoSelectEmulationTarget = incoming.AutoSelectEmulationTarget;
         s.AutoCombineJoyConPair = incoming.AutoCombineJoyConPair;
         _coordinator.SlotManager.AutoCombineJoyConPair = incoming.AutoCombineJoyConPair;
+
+        if (s.RemappingEnabled != incoming.RemappingEnabled)
+        {
+            _coordinator.SetRemappingEnabled(incoming.RemappingEnabled, fromHardwareCombo: false, persist: false);
+        }
+        s.ToggleRemappingComboEnabled = incoming.ToggleRemappingComboEnabled;
+        s.RemapTriggerThreshold = Math.Clamp(incoming.RemapTriggerThreshold, 0.10, 0.95);
+        s.RemapTurboRateHz = Math.Clamp(incoming.RemapTurboRateHz, 2, 30);
 
         if (incoming.CustomColorSwatches is { Count: > 0 })
         {
@@ -513,7 +550,8 @@ public sealed class IpcServerService : IDisposable
             PendingPackPromptId: pendingPackPrompt,
             MissingDriverAlertId: missingDriverAlert,
             CanSplitJoyConPair: _coordinator.SlotManager.HasSeparableJoyConPair(),
-            CanCombineJoyCons: _coordinator.SlotManager.HasCombinableJoyCons());
+            CanCombineJoyCons: _coordinator.SlotManager.HasCombinableJoyCons(),
+            IsRemappingEnabled: _coordinator.Settings.RemappingEnabled);
     }
 
     private FullDaemonSnapshotDto BuildFullSnapshot() => new(
@@ -545,4 +583,5 @@ public sealed class IpcServerService : IDisposable
     public sealed record ClearCacheResult(int FilesDeleted, double FreedMb);
     public sealed record SwitchColorPayload(int SlotNumber, SwitchControllerColors Colors);
     public sealed record SwitchColorResetResult(bool Ok, SwitchControllerColors Colors, string Message);
+    public sealed record BackupImportIpcResult(bool Ok, string Message, FullDaemonSnapshotDto? Snapshot);
 }
